@@ -28,5 +28,8 @@ docs/           One numbered file per step (NN-*.md)
 ## Policy conventions
 
 - `policies/global.xml`: all APIs.
-- `policies/apis/<api-name>.xml`: per API or MCP server (added in later steps).
+- `policies/apis/<api-name>.xml`: per API or MCP server.
+- `policies/fragments/<fragment-id>.xml`: reusable policy fragments (`<fragment>` root), deployed as `Microsoft.ApiManagement/service/policyFragments` and included with `<include-fragment fragment-id="..."/>`:
+  - `mcp-validate-jwt`: Auth0 JWT validation, used in inbound.
+  - `mcp-auth-challenge`: 401 + `WWW-Authenticate resource_metadata`, used in on-error.
 - MCP caveat: never read `context.Response.Body` in policies that cover MCP servers, because it breaks streaming.
