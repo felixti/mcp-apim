@@ -39,6 +39,16 @@ module apim 'modules/apim.bicep' = {
   }
 }
 
+// Scenario 1: REST API (Swagger Petstore) exposed as an MCP server.
+module petstore 'modules/petstore.bicep' = {
+  scope: rg
+  name: 'petstore'
+  params: {
+    apimName: apim.outputs.name
+  }
+}
+
 output resourceGroupName string = rg.name
+output petstoreMcpEndpoint string = petstore.outputs.mcpEndpoint
 output apimName string = apim.outputs.name
 output gatewayUrl string = apim.outputs.gatewayUrl

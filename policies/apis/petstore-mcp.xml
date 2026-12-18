@@ -1,0 +1,20 @@
+<!--
+  petstore-mcp (MCP server built from the petstore REST API).
+  Step 1: no auth — smoke test the tools only.
+  Step 2 (next): Auth0 validate-jwt + 401 with WWW-Authenticate resource_metadata.
+  Never touch context.Response.Body here (breaks MCP streaming).
+-->
+<policies>
+  <inbound>
+    <base />
+  </inbound>
+  <backend>
+    <base />
+  </backend>
+  <outbound>
+    <base />
+  </outbound>
+  <on-error>
+    <base />
+  </on-error>
+</policies>
