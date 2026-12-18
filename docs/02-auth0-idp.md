@@ -1,4 +1,4 @@
-# 02 — Auth0 as the IdP for the MCP servers (plan)
+# 02 — Auth0 as the IdP for the MCP servers
 
 Date: 2026-12-18. Status: **Auth0 side done** (APIM policies pending).
 
