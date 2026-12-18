@@ -89,10 +89,21 @@ resource prmPolicy 'Microsoft.ApiManagement/service/apis/policies@2024-05-01' = 
     format: 'rawxml'
     value: loadTextContent('../../policies/apis/oauth-protected-resource.xml')
   }
-  dependsOn: [ nvIssuer, nvAudience, nvScope ]
+  dependsOn: [ fragPrm ]
 }
 
 // --- Shared policy fragments used by every MCP server policy ---
+resource fragPrm 'Microsoft.ApiManagement/service/policyFragments@2024-05-01' = {
+  parent: apim
+  name: 'mcp-protected-resource-metadata'
+  properties: {
+    description: 'RFC 9728 Protected Resource Metadata response (Auth0 as authorization server)'
+    format: 'rawxml'
+    value: loadTextContent('../../policies/fragments/mcp-protected-resource-metadata.xml')
+  }
+  dependsOn: [ nvIssuer, nvAudience, nvScope ]
+}
+
 resource fragValidate 'Microsoft.ApiManagement/service/policyFragments@2024-05-01' = {
   parent: apim
   name: 'mcp-validate-jwt'

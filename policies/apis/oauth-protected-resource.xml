@@ -1,25 +1,11 @@
 <!--
   Protected Resource Metadata (RFC 9728) for every MCP server behind this APIM.
-  "resource" = gateway root = Auth0 API identifier (see docs/02-auth0-idp.md).
+  Body lives in the shared fragment mcp-protected-resource-metadata.
 -->
 <policies>
   <inbound>
     <base />
-    <return-response>
-      <set-status code="200" reason="OK" />
-      <set-header name="Content-Type" exists-action="override">
-        <value>application/json</value>
-      </set-header>
-      <set-header name="Cache-Control" exists-action="override">
-        <value>public, max-age=300</value>
-      </set-header>
-      <set-body>{
-  "resource": "{{mcp-audience}}",
-  "authorization_servers": ["{{auth0-issuer}}"],
-  "scopes_supported": ["{{mcp-scope}}"],
-  "bearer_methods_supported": ["header"]
-}</set-body>
-    </return-response>
+    <include-fragment fragment-id="mcp-protected-resource-metadata" />
   </inbound>
   <backend>
     <base />

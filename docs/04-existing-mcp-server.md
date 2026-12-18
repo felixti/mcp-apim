@@ -55,3 +55,16 @@ Defined in `infra/modules/mcp-auth.bicep` as `Microsoft.ApiManagement/service/po
 ## Direct check of the remote server
 
 `initialize` against `https://learn.microsoft.com/api/mcp` returns `protocolVersion 2025-06-18` and `serverInfo: Microsoft Learn MCP Server`, so it is compatible.
+
+## Apply result and a bug found (2026-12-18)
+
+Applied. Both MCP servers return 401 without a token, and the 2 fragments exist in APIM.
+
+**Bug**: for the pass-through `learn-mcp`, APIM **rewrites** the `WWW-Authenticate` header to `resource_metadata=".../learn-mcp/.well-known/oauth-protected-resource"`, and that path went through `validate-jwt`. A client would get 401 when it fetched the metadata and could never reach Auth0. `petstore-mcp` (REST as MCP) is not rewritten.
+
+**Fix (pending approval)**:
+
+- The metadata body moved to a new fragment, `mcp-protected-resource-metadata`.
+- `oauth-protected-resource.xml` now includes that fragment.
+- `learn-mcp.xml` answers any `*.well-known/oauth-protected-resource` path with that fragment **before** `validate-jwt`.
+- What-if: 1 create (the fragment) and 12 modifications. The real changes are the `learn-mcp` and `oauth-protected-resource` policies; the rest is formatting and default-value noise.

@@ -1,0 +1,23 @@
+<!--
+  Fragment: mcp-protected-resource-metadata.
+  Returns the RFC 9728 Protected Resource Metadata. "resource" = gateway root = Auth0 API identifier.
+  Used by the /.well-known/oauth-protected-resource API and by pass-through MCP servers
+  (APIM rewrites their resource_metadata to /<api-path>/.well-known/oauth-protected-resource).
+-->
+<fragment>
+  <return-response>
+    <set-status code="200" reason="OK" />
+    <set-header name="Content-Type" exists-action="override">
+      <value>application/json</value>
+    </set-header>
+    <set-header name="Cache-Control" exists-action="override">
+      <value>public, max-age=300</value>
+    </set-header>
+    <set-body>{
+  "resource": "{{mcp-audience}}",
+  "authorization_servers": ["{{auth0-issuer}}"],
+  "scopes_supported": ["{{mcp-scope}}"],
+  "bearer_methods_supported": ["header"]
+}</set-body>
+  </return-response>
+</fragment>

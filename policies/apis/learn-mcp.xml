@@ -9,6 +9,13 @@
 <policies>
   <inbound>
     <base />
+    <!-- APIM rewrites resource_metadata for pass-through MCP APIs to /learn-mcp/.well-known/...:
+         answer it here, before auth, or clients loop on 401. -->
+    <choose>
+      <when condition="@(context.Request.Url.Path.Contains(".well-known/oauth-protected-resource"))">
+        <include-fragment fragment-id="mcp-protected-resource-metadata" />
+      </when>
+    </choose>
     <include-fragment fragment-id="mcp-validate-jwt" />
     <rate-limit-by-key calls="10" renewal-period="60" counter-key="@(((Jwt)context.Variables["jwt"]).Subject)" remaining-calls-header-name="x-ratelimit-remaining" />
   </inbound>
