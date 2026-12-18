@@ -1,6 +1,6 @@
 # 03 — Scenario 1: Swagger Petstore REST API as an MCP server
 
-Date: 2026-12-18. Status: code written; what-if and apply wait for the APIM provisioning to finish.
+Date: 2026-12-18. Status: step 1 (no auth) **deployed and verified**; step 2 (Auth0) written, pending approval.
 
 ## Source API
 
@@ -35,3 +35,24 @@ The same lab's pass-through server, for scenario 2, uses `type: 'mcp'` + `backen
 
 1. Smoke test without auth: `initialize`, `tools/list`, and `tools/call getInventory`, run with curl or MCP Inspector against `/petstore-mcp/mcp`.
 2. Add Auth0: `validate-jwt`, a 401 with `WWW-Authenticate: Bearer resource_metadata=...`, and `/.well-known/oauth-protected-resource`. See [02](02-auth0-idp.md).
+
+## Step 1 result (2026-12-18)
+
+Applied with `scripts/deploy.sh apply`. MCP endpoint: `https://apim-mcppoc-ommuh4.azure-api.net/petstore-mcp/mcp`.
+
+Smoke test with curl over Streamable HTTP, protocol `2025-06-18`:
+
+- `initialize` returns `serverInfo: Azure API Management 1.0.0` and capabilities `tools.listChanged`. No `mcp-session-id` header is returned, so the server is stateless.
+- `notifications/initialized` returns 202.
+- `tools/list` returns the 5 tools.
+- `tools/call getInventory` returns `isError: false` with live Petstore inventory JSON.
+
+## Step 2: Auth0 (code in `infra/modules/mcp-auth.bicep`, `policies/apis/petstore-mcp.xml`)
+
+- Named values (not secret): `auth0-issuer`, `mcp-audience` (the gateway root), `mcp-scope`.
+- API `oauth-protected-resource` at `/.well-known/oauth-protected-resource`, with a `/*` path-suffixed variant. It returns the RFC 9728 JSON `{resource, authorization_servers, scopes_supported}`.
+- `petstore-mcp` policy:
+  - `validate-jwt` with Auth0 OIDC discovery, checking audience, issuer and the `mcp:tools` scope.
+  - Deletes the `Authorization` header before calling the backend, so the token never reaches the public Petstore.
+  - In `on-error`, when `validate-jwt` fails it returns 401 with `WWW-Authenticate: Bearer resource_metadata="<gateway>/.well-known/oauth-protected-resource"`.
+- What-if noise on `petstore`: properties such as contact, license and description show as removed. They come from the OpenAPI import and are restored when the spec is re-imported.

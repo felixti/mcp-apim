@@ -39,6 +39,15 @@ module apim 'modules/apim.bicep' = {
   }
 }
 
+// MCP authorization: Auth0 named values + Protected Resource Metadata endpoint.
+module mcpAuth 'modules/mcp-auth.bicep' = {
+  scope: rg
+  name: 'mcp-auth'
+  params: {
+    apimName: apim.outputs.name
+  }
+}
+
 // Scenario 1: REST API (Swagger Petstore) exposed as an MCP server.
 module petstore 'modules/petstore.bicep' = {
   scope: rg
@@ -46,6 +55,7 @@ module petstore 'modules/petstore.bicep' = {
   params: {
     apimName: apim.outputs.name
   }
+  dependsOn: [ mcpAuth ] // policy uses the auth named values
 }
 
 output resourceGroupName string = rg.name

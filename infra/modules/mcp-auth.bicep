@@ -1,0 +1,96 @@
+// MCP authorization with Auth0 as the authorization server; APIM is the resource server.
+//   - Named values used by MCP server policies (validate-jwt).
+//   - Protected Resource Metadata (RFC 9728) served by APIM at /.well-known/oauth-protected-resource.
+// The MCP server policies return 401 + WWW-Authenticate: Bearer resource_metadata="<PRM url>",
+// so MCP clients discover Auth0, register via DCR and come back with a JWT.
+
+param apimName string
+
+@description('Auth0 issuer, with trailing slash (as in the token "iss" claim).')
+param auth0Issuer string = 'https://dev-felixti.us.auth0.com/'
+
+@description('Scope required on access tokens.')
+param mcpScope string = 'mcp:tools'
+
+resource apim 'Microsoft.ApiManagement/service@2024-05-01' existing = {
+  name: apimName
+}
+
+// One audience for every MCP server = gateway root (matches the Auth0 API identifier).
+var audience = apim.properties.gatewayUrl
+
+resource nvIssuer 'Microsoft.ApiManagement/service/namedValues@2024-05-01' = {
+  parent: apim
+  name: 'auth0-issuer'
+  properties: {
+    displayName: 'auth0-issuer'
+    value: auth0Issuer
+    secret: false
+  }
+}
+
+resource nvAudience 'Microsoft.ApiManagement/service/namedValues@2024-05-01' = {
+  parent: apim
+  name: 'mcp-audience'
+  properties: {
+    displayName: 'mcp-audience'
+    value: audience
+    secret: false
+  }
+}
+
+resource nvScope 'Microsoft.ApiManagement/service/namedValues@2024-05-01' = {
+  parent: apim
+  name: 'mcp-scope'
+  properties: {
+    displayName: 'mcp-scope'
+    value: mcpScope
+    secret: false
+  }
+}
+
+// --- Protected Resource Metadata (RFC 9728) ---
+resource prm 'Microsoft.ApiManagement/service/apis@2024-05-01' = {
+  parent: apim
+  name: 'oauth-protected-resource'
+  properties: {
+    displayName: 'OAuth Protected Resource Metadata'
+    path: '.well-known/oauth-protected-resource'
+    protocols: [ 'https' ]
+    subscriptionRequired: false
+  }
+}
+
+// Root document plus the RFC 9728 path-suffixed form (/.well-known/oauth-protected-resource/<server path>).
+resource prmGet 'Microsoft.ApiManagement/service/apis/operations@2024-05-01' = {
+  parent: prm
+  name: 'get-metadata'
+  properties: {
+    displayName: 'Get metadata'
+    method: 'GET'
+    urlTemplate: '/'
+  }
+}
+
+resource prmGetSuffixed 'Microsoft.ApiManagement/service/apis/operations@2024-05-01' = {
+  parent: prm
+  name: 'get-metadata-suffixed'
+  properties: {
+    displayName: 'Get metadata (path-suffixed)'
+    method: 'GET'
+    urlTemplate: '/*'
+  }
+}
+
+resource prmPolicy 'Microsoft.ApiManagement/service/apis/policies@2024-05-01' = {
+  parent: prm
+  name: 'policy'
+  properties: {
+    format: 'rawxml'
+    value: loadTextContent('../../policies/apis/oauth-protected-resource.xml')
+  }
+  dependsOn: [ nvIssuer, nvAudience, nvScope ]
+}
+
+output namedValues array = [ nvIssuer.name, nvAudience.name, nvScope.name ]
+output metadataUrl string = '${audience}/.well-known/oauth-protected-resource'
