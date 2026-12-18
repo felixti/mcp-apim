@@ -19,8 +19,11 @@ common=(
   --parameters publisherEmail="$APIM_PUBLISHER_EMAIL"
 )
 
+# Mask emails and subscription ids in anything az prints (what-if shows current values).
+redact() { sed -E 's/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/<redacted-email>/g; s#/subscriptions/[0-9a-fA-F-]+#/subscriptions/***#g'; }
+
 case "$mode" in
-  what-if) az deployment sub what-if "${common[@]}" --only-show-errors ;;
+  what-if) az deployment sub what-if "${common[@]}" --only-show-errors 2>&1 | redact ;;
   apply)
     az deployment sub create "${common[@]}" --only-show-errors \
       --query "properties.outputs.{rg:resourceGroupName.value, apim:apimName.value, gateway:gatewayUrl.value, petstoreMcp:petstoreMcpEndpoint.value}" -o table
