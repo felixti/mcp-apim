@@ -1,0 +1,28 @@
+<!--
+  learn-mcp (scenario 2: existing remote MCP server — Microsoft Learn — governed by APIM).
+  Governance added on top of a server we don't control:
+    1. Auth0 JWT required (shared fragment).
+    2. Rate limit per user (JWT "sub"): 10 calls / 60 s.
+    3. Header telling the client who it is calling through.
+  Never touch context.Response.Body (breaks MCP streaming).
+-->
+<policies>
+  <inbound>
+    <base />
+    <include-fragment fragment-id="mcp-validate-jwt" />
+    <rate-limit-by-key calls="10" renewal-period="60" counter-key="@(((Jwt)context.Variables["jwt"]).Subject)" remaining-calls-header-name="x-ratelimit-remaining" />
+  </inbound>
+  <backend>
+    <base />
+  </backend>
+  <outbound>
+    <base />
+    <set-header name="x-mcp-gateway" exists-action="override">
+      <value>apim-mcp-poc</value>
+    </set-header>
+  </outbound>
+  <on-error>
+    <base />
+    <include-fragment fragment-id="mcp-auth-challenge" />
+  </on-error>
+</policies>

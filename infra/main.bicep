@@ -58,7 +58,18 @@ module petstore 'modules/petstore.bicep' = {
   dependsOn: [ mcpAuth ] // policy uses the auth named values
 }
 
+// Scenario 2: existing remote MCP server (Microsoft Learn) governed by APIM.
+module learnMcp 'modules/learn-mcp.bicep' = {
+  scope: rg
+  name: 'learn-mcp'
+  params: {
+    apimName: apim.outputs.name
+  }
+  dependsOn: [ mcpAuth ] // policy uses the auth fragments
+}
+
 output resourceGroupName string = rg.name
+output learnMcpEndpoint string = learnMcp.outputs.mcpEndpoint
 output petstoreMcpEndpoint string = petstore.outputs.mcpEndpoint
 output apimName string = apim.outputs.name
 output gatewayUrl string = apim.outputs.gatewayUrl

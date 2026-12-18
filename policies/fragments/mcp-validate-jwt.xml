@@ -1,0 +1,23 @@
+<!--
+  Fragment: mcp-validate-jwt (use in <inbound>).
+  Validates the Auth0 access token (issuer, audience = gateway root, scope mcp:tools),
+  stores it in context.Variables["jwt"], then strips it so it never reaches a backend.
+  Pair with mcp-auth-challenge in <on-error>.
+-->
+<fragment>
+  <validate-jwt header-name="Authorization" require-scheme="Bearer" failed-validation-httpcode="401" failed-validation-error-message="Unauthorized" output-token-variable-name="jwt">
+    <openid-config url="{{auth0-issuer}}.well-known/openid-configuration" />
+    <audiences>
+      <audience>{{mcp-audience}}</audience>
+    </audiences>
+    <issuers>
+      <issuer>{{auth0-issuer}}</issuer>
+    </issuers>
+    <required-claims>
+      <claim name="scope" match="any" separator=" ">
+        <value>{{mcp-scope}}</value>
+      </claim>
+    </required-claims>
+  </validate-jwt>
+  <set-header name="Authorization" exists-action="delete" />
+</fragment>

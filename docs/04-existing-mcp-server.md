@@ -1,0 +1,57 @@
+# 04 — Scenario 2: Existing MCP server (Microsoft Learn) behind APIM
+
+Date: 2026-12-18. Status: code written, what-if reviewed, pending approval.
+
+## How to put an existing MCP server behind APIM
+
+Requirements on the remote server (APIM docs): MCP `2025-06-18` or later, over Streamable HTTP or SSE. APIM proxies **tools and resources**, but not prompts.
+
+You need 3 resources (`infra/modules/learn-mcp.bicep`):
+
+1. **Backend**: the remote server's full MCP URL.
+   ```bicep
+   resource backend 'Microsoft.ApiManagement/service/backends@2024-06-01-preview' = {
+     name: 'learn-mcp-backend'
+     properties: { url: 'https://learn.microsoft.com/api/mcp', protocol: 'http' }
+   }
+   ```
+2. **MCP API** in pass-through mode: `type: 'mcp'`, plus `backendId` and `mcpProperties.transportType`. This one has no `mcpTools`. Its tools are whatever the remote server advertises.
+   ```bicep
+   properties: {
+     type: 'mcp'
+     path: 'learn-mcp'                 // client URL: <gateway>/learn-mcp/mcp
+     backendId: backend.name
+     mcpProperties: { transportType: 'streamable' }
+   }
+   ```
+3. **Policy**: the governance layer, in `policies/apis/learn-mcp.xml`.
+
+Compare with scenario 1 (REST as MCP), where APIM *builds* the MCP server and `mcpTools` maps each tool to a REST operation. In scenario 2, APIM only *fronts* a server that already exists.
+
+## Governance applied
+
+| Policy | Where | Effect |
+|---|---|---|
+| `include-fragment mcp-validate-jwt` | inbound | Auth0 JWT required (iss, aud, `mcp:tools`). The token is removed before it reaches the backend. |
+| `rate-limit-by-key` on the JWT `sub` | inbound | 10 calls per 60 s per user. Responds 429 with `x-ratelimit-remaining`. |
+| `set-header x-mcp-gateway` | outbound | Shows that the response came through the gateway. |
+| `include-fragment mcp-auth-challenge` | on-error | 401 + `WWW-Authenticate: Bearer resource_metadata=...` |
+
+## Refactor: shared policy fragments
+
+The auth logic moved out of `petstore-mcp.xml` into 2 policy fragments that both MCP servers include:
+
+- `policies/fragments/mcp-validate-jwt.xml` (inbound)
+- `policies/fragments/mcp-auth-challenge.xml` (on-error)
+
+Defined in `infra/modules/mcp-auth.bicep` as `Microsoft.ApiManagement/service/policyFragments`. A new MCP server gets Auth0 by adding 2 `include-fragment` lines.
+
+## What-if (2026-12-18)
+
+- 5 creates: the `learn-mcp` API, its policy, the backend, and 2 fragments.
+- `petstore-mcp` policy: modified to use the fragments.
+- Other modifications are noise: XML formatting, server-filled defaults (`isAgent`, `subscriptionKeyParameterNames`), and metadata from the OpenAPI import.
+
+## Direct check of the remote server
+
+`initialize` against `https://learn.microsoft.com/api/mcp` returns `protocolVersion 2025-06-18` and `serverInfo: Microsoft Learn MCP Server`, so it is compatible.

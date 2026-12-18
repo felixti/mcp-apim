@@ -92,5 +92,28 @@ resource prmPolicy 'Microsoft.ApiManagement/service/apis/policies@2024-05-01' = 
   dependsOn: [ nvIssuer, nvAudience, nvScope ]
 }
 
+// --- Shared policy fragments used by every MCP server policy ---
+resource fragValidate 'Microsoft.ApiManagement/service/policyFragments@2024-05-01' = {
+  parent: apim
+  name: 'mcp-validate-jwt'
+  properties: {
+    description: 'Validate Auth0 access token for MCP servers (inbound)'
+    format: 'rawxml'
+    value: loadTextContent('../../policies/fragments/mcp-validate-jwt.xml')
+  }
+  dependsOn: [ nvIssuer, nvAudience, nvScope ]
+}
+
+resource fragChallenge 'Microsoft.ApiManagement/service/policyFragments@2024-05-01' = {
+  parent: apim
+  name: 'mcp-auth-challenge'
+  properties: {
+    description: '401 + WWW-Authenticate resource_metadata on JWT failure (on-error)'
+    format: 'rawxml'
+    value: loadTextContent('../../policies/fragments/mcp-auth-challenge.xml')
+  }
+  dependsOn: [ nvAudience ]
+}
+
 output namedValues array = [ nvIssuer.name, nvAudience.name, nvScope.name ]
 output metadataUrl string = '${audience}/.well-known/oauth-protected-resource'
