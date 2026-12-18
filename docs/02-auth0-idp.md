@@ -1,6 +1,6 @@
 # 02 — Auth0 as the IdP for the MCP servers (plan)
 
-Date: 2026-12-18. Status: planned. The owner creates the Auth0 account.
+Date: 2026-12-18. Status: **Auth0 side done** (APIM policies pending).
 
 ## Why
 
@@ -43,3 +43,27 @@ Warning (Auth0 docs): open DCR lets anyone create applications in the tenant wit
 - https://auth0.com/docs/get-started/applications/dynamic-client-registration
 - https://auth0.com/docs/get-started/tenant-settings
 - https://auth0.com/docs/troubleshoot/product-lifecycle/deprecations-and-migrations/migrate-to-enhanced-security-third-party-applications
+
+## Result (2026-12-18)
+
+- Tenant: `dev-felixti.us.auth0.com` (free plan). Issuer: `https://dev-felixti.us.auth0.com/`.
+- Auth0 CLI 1.41.0 (MIT), pinned in `mise.toml`. The owner logged in interactively with `auth0 login`.
+- Configuration applied with `scripts/auth0-setup.sh`, which is idempotent:
+  - API `APIM MCP POC`: identifier `https://apim-mcppoc-ommuh4.azure-api.net`, scope `mcp:tools`, RS256, 1 h tokens, offline access allowed.
+  - Default client grant for `third_party_clients`: `subject_type=user`, scope `mcp:tools`.
+  - Tenant `default_audience` set to the API identifier. DCR enabled in `strict` mode.
+  - `Username-Password-Authentication` promoted to a domain-level connection.
+
+### Design choice: one audience for all MCP servers
+
+The Auth0 API identifier is the APIM gateway root, not a per-server URL. APIM serves protected resource metadata with `resource` set to that same value. MCP clients then send `resource=<gateway root>`, and Auth0 uses its resource-parameter compatibility profile to map it to this API.
+
+### Verification
+
+- The OIDC discovery document exposes `registration_endpoint` (`/oidc/register`) and PKCE `S256`.
+- DCR smoke test: a public client registered through `/oidc/register` got `third_party_security_mode: strict` and `is_first_party: false`. The test client was deleted afterwards.
+- Note: `GET tenants/settings` returns `dynamic_client_registration_security_mode: null` even though the mode is applied. Trust the per-client check instead.
+
+### Secrets
+
+None so far: DCR clients are public (PKCE, no secret). If an M2M test app is added later, its secret goes only to `kv-agentpoc-jt75`.
