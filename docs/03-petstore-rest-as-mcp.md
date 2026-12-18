@@ -56,3 +56,17 @@ Smoke test with curl over Streamable HTTP, protocol `2025-06-18`:
   - Deletes the `Authorization` header before calling the backend, so the token never reaches the public Petstore.
   - In `on-error`, when `validate-jwt` fails it returns 401 with `WWW-Authenticate: Bearer resource_metadata="<gateway>/.well-known/oauth-protected-resource"`.
 - What-if noise on `petstore`: properties such as contact, license and description show as removed. They come from the OpenAPI import and are restored when the spec is re-imported.
+
+## Step 2 result (2026-12-18)
+
+Applied. Negative-path checks with curl:
+
+| Check | Result |
+|---|---|
+| `initialize` without token | 401, with `WWW-Authenticate: Bearer resource_metadata="https://apim-mcppoc-ommuh4.azure-api.net/.well-known/oauth-protected-resource"` |
+| `initialize` with a bogus token | 401 |
+| `GET /.well-known/oauth-protected-resource` | 200, JSON with `resource` = gateway root and `authorization_servers` = Auth0 issuer |
+| `GET /.well-known/oauth-protected-resource/petstore-mcp/mcp` | 200 (path-suffixed form) |
+| Auth0 `/.well-known/oauth-authorization-server` | 200 |
+
+The happy path (a real MCP client doing DCR, user login, then a tools call) is tested next with Claude Code.
