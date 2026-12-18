@@ -12,7 +12,7 @@ Date: 2026-12-18. Status: code written; what-if and apply wait for the APIM prov
 
 | Resource | Path | Notes |
 |---|---|---|
-| `apis/petstore` (REST) | `/petstore` | Imported with `openapi+json-link`. Requires a subscription key. |
+| `apis/petstore` (REST) | `/petstore` | Imported with `openapi+json-link`. No subscription key (owner decision, 2026-12-18). |
 | `apis/petstore-mcp` (`type: mcp`) | `/petstore-mcp/mcp` | 5 read-only tools. No subscription. Policy in `policies/apis/petstore-mcp.xml`. |
 
 Tools: `findPetsByStatus`, `findPetsByTags`, `getPetById`, `getInventory`, `getOrderById`. Write operations are left out on purpose.

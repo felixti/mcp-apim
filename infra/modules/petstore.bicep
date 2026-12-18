@@ -32,8 +32,8 @@ resource petstore 'Microsoft.ApiManagement/service/apis@2024-06-01-preview' = {
     serviceUrl: 'https://petstore3.swagger.io/api/v3'
     format: 'openapi+json-link'
     value: 'https://petstore3.swagger.io/api/v3/openapi.json'
-    // REST side stays behind a subscription key; MCP clients use petstore-mcp.
-    subscriptionRequired: true
+    // No subscription key (POC decision). Auth comes from Auth0 in a later step.
+    subscriptionRequired: false
   }
 }
 
