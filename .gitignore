@@ -1,0 +1,5 @@
+# Compiled ARM output and local secrets — never commit
+*.json.local
+infra/**/*.json
+.env
+.env.*

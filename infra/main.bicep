@@ -1,0 +1,44 @@
+// Entry point: creates the POC resource group and the APIM instance in it.
+// Deploy with scripts/deploy.sh (az CLI). Subscription scope so the RG is code too.
+targetScope = 'subscription'
+
+@description('Azure region for all POC resources (same region as aks-lab / kv-agentpoc-jt75).')
+param location string = 'eastus'
+
+@description('Resource group for the POC. Deleting it tears everything down.')
+param resourceGroupName string = 'rg-mcp-apim-poc'
+
+@description('APIM publisher email. Supplied at deploy time from an env var; never committed.')
+@secure()
+param publisherEmail string
+
+@description('APIM publisher display name.')
+param publisherName string = 'MCP APIM POC'
+
+@description('Tags applied to every resource.')
+param tags object = {
+  project: 'mcp-apim'
+  env: 'poc'
+  lifecycle: 'delete-after-validation'
+}
+
+resource rg 'Microsoft.Resources/resourceGroups@2024-03-01' = {
+  name: resourceGroupName
+  location: location
+  tags: tags
+}
+
+module apim 'modules/apim.bicep' = {
+  scope: rg
+  name: 'apim'
+  params: {
+    location: location
+    publisherEmail: publisherEmail
+    publisherName: publisherName
+    tags: tags
+  }
+}
+
+output resourceGroupName string = rg.name
+output apimName string = apim.outputs.name
+output gatewayUrl string = apim.outputs.gatewayUrl

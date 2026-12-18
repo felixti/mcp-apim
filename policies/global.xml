@@ -1,0 +1,13 @@
+<!--
+  Global policy (applies to every API, including MCP servers).
+  Baseline = APIM default. Keep it minimal: MCP rules from docs/00-discovery.md
+  - never read context.Response.Body here (forces buffering, breaks MCP streaming).
+-->
+<policies>
+  <inbound />
+  <backend>
+    <forward-request />
+  </backend>
+  <outbound />
+  <on-error />
+</policies>
