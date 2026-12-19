@@ -71,10 +71,17 @@ Applied. Negative-path checks with curl:
 
 The happy path (a real MCP client doing DCR, user login, then a tools call) is tested next with Claude Code.
 
-## Step 3: block direct REST access (owner decision 2026-12-18, pending approval)
+## Step 3: block direct REST access (owner decision 2026-12-18, applied)
 
 The REST API `/petstore` answered 200 without any auth, because the subscription key was removed and Auth0 only covers the MCP servers. Decision: the Petstore must be reachable **only** through `petstore-mcp`.
 
 - Policy `policies/apis/petstore.xml` returns 403 when `context.Request.OriginalUrl.Path` targets `/petstore`.
 - It keys on the **original** URL because MCP tool calls run the `petstore` operations internally, and their original URL is `/petstore-mcp/mcp`.
 - Verifying `tools/call` after this change needs an Auth0 token, so it has to run through a real MCP client login.
+
+Result after apply:
+
+- `GET /petstore/store/inventory` returns 403 `{"error":"forbidden",...}`.
+- `GET /petstore` returns 404, because no operation matches.
+- `scripts/smoke-test.sh` passes everything; the 403 check is now part of it.
+- [ ] Pending: `tools/call` on `petstore-mcp` through a logged-in client still works. If it returns 403, the original-URL check is wrong for MCP tool calls; the fallback is to remove `petstorePolicy`.

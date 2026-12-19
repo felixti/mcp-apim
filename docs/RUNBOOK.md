@@ -13,6 +13,7 @@ MCP client (Claude Code / VS Code)
    ▼
 Azure API Management (Developer)  ── validate-jwt (iss, aud, scope mcp:tools) + client-type check (azp)
    ├─ /petstore-mcp/mcp   REST API (Swagger Petstore) exposed as MCP tools   any valid token
+   │   (/petstore REST itself: 403, reachable only through the MCP server)
    ├─ /learn-mcp/mcp      Microsoft Learn MCP (pass-through)                  any valid token + 10 req/min/user
    ├─ /deepwiki-mcp/mcp   DeepWiki MCP (pass-through)                        CIMD clients only
    └─ /context7-mcp/mcp   Context7 MCP (pass-through)                        pre-registered client only
@@ -117,7 +118,7 @@ What gets deployed, all from `infra/main.bicep`:
 GATEWAY=$GATEWAY AUTH0_DOMAIN=<tenant>.us.auth0.com scripts/smoke-test.sh
 ```
 
-Every line should say `ok`. For each MCP server the script checks: 401 without a token, a `resource_metadata` challenge, 200 from the metadata URL in that challenge, and 401 with a bogus token. It also checks the root metadata and that Auth0 discovery advertises CIMD.
+Every line should say `ok`. The script checks that direct REST access to `/petstore` returns 403. For each MCP server the script checks: 401 without a token, a `resource_metadata` challenge, 200 from the metadata URL in that challenge, and 401 with a bogus token. It also checks the root metadata and that Auth0 discovery advertises CIMD.
 
 ## 7. Connect a real MCP client (login)
 
@@ -136,6 +137,7 @@ Expected results:
 | Server | Client registration | Result |
 |---|---|---|
 | petstore, learn | any (pre-registered, CIMD or DCR) | tools work |
+| `/petstore/...` (REST, direct) | — | 403: Petstore is reachable only through MCP |
 | deepwiki | CIMD | tools work. A pre-registered or DCR token gets 403 `unauthorized_client`. |
 | context7 | `--client-id` | tools work. A CIMD or DCR token gets 403 `unauthorized_client`. |
 | learn | any | the 11th call within 60 s gets 429 |

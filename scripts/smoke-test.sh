@@ -21,6 +21,9 @@ check "root protected-resource metadata" 200 "$(curl -s -m 20 -o /dev/null -w '%
 check "auth0 authorization-server metadata" 200 "$(curl -s -m 20 -o /dev/null -w '%{http_code}' "https://$AUTH0_DOMAIN/.well-known/oauth-authorization-server")"
 check "auth0 advertises CIMD" true "$(curl -s -m 20 "https://$AUTH0_DOMAIN/.well-known/oauth-authorization-server" | python3 -I -c 'import json,sys; print(str(json.load(sys.stdin).get("client_id_metadata_document_supported", False)).lower())')"
 
+echo "== direct REST access (must be blocked)"
+check "GET /petstore/store/inventory -> 403" 403 "$(curl -s -m 20 -o /dev/null -w '%{http_code}' "$GATEWAY/petstore/store/inventory")"
+
 for s in "${SERVERS[@]}"; do
   echo "== $s"
   hdrs="$(post -D - -o /dev/null "$GATEWAY/$s/mcp")"
