@@ -11,7 +11,7 @@ POC: Azure API Management (Developer tier) as an MCP gateway, with Auth0 as the 
 
 Both require an Auth0 access token (scope `mcp:tools`). MCP clients discover Auth0 through `/.well-known/oauth-protected-resource` (RFC 9728), get a `client_id` through pre-registration, CIMD or DCR (see [docs/05](docs/05-cimd-and-preregistered-client.md)), and log in.
 
-Steps are documented in [`docs/`](docs/), from `00-discovery` to `05-cimd-and-preregistered-client`.
+**To reproduce the POC from scratch, follow [docs/RUNBOOK.md](docs/RUNBOOK.md).** The individual steps and the reasoning behind them are in [`docs/`](docs/), from `00-discovery` to `05-cimd-and-preregistered-client`.
 
 The APIM instance is temporary and gets deleted once the POC validates.
 
@@ -21,7 +21,7 @@ The APIM instance is temporary and gets deleted once the POC validates.
 infra/          Bicep (subscription scope) — RG + APIM
   modules/      apim, mcp-auth, petstore, learn-mcp, mcp-passthrough (generic remote MCP)
 policies/       APIM policies as XML, loaded by Bicep (one file per scope)
-scripts/        deploy.sh (what-if | apply), destroy.sh
+scripts/        deploy.sh (what-if | apply), auth0-setup.sh, smoke-test.sh, destroy.sh
 docs/           One numbered file per step (NN-*.md)
 ```
 
