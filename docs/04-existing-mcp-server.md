@@ -1,6 +1,6 @@
 # 04 — Scenario 2: Existing MCP server (Microsoft Learn) behind APIM
 
-Date: 2026-12-18. Status: code written, what-if reviewed, pending approval.
+Date: 2026-12-18. Status: **deployed**. Discovery chain verified without a token; the happy path (login + tools call) is pending a real MCP client.
 
 ## How to put an existing MCP server behind APIM
 
@@ -62,9 +62,22 @@ Applied. Both MCP servers return 401 without a token, and the 2 fragments exist 
 
 **Bug**: for the pass-through `learn-mcp`, APIM **rewrites** the `WWW-Authenticate` header to `resource_metadata=".../learn-mcp/.well-known/oauth-protected-resource"`, and that path went through `validate-jwt`. A client would get 401 when it fetched the metadata and could never reach Auth0. `petstore-mcp` (REST as MCP) is not rewritten.
 
-**Fix (pending approval)**:
+**Fix (applied 2026-12-18)**:
 
 - The metadata body moved to a new fragment, `mcp-protected-resource-metadata`.
 - `oauth-protected-resource.xml` now includes that fragment.
 - `learn-mcp.xml` answers any `*.well-known/oauth-protected-resource` path with that fragment **before** `validate-jwt`.
 - What-if: 1 create (the fragment) and 12 modifications. The real changes are the `learn-mcp` and `oauth-protected-resource` policies; the rest is formatting and default-value noise.
+
+### Verification after the fix
+
+| Check | Result |
+|---|---|
+| `petstore-mcp` without token | 401, `resource_metadata=<gateway>/.well-known/oauth-protected-resource` |
+| `learn-mcp` without token | 401, `resource_metadata=<gateway>/learn-mcp/.well-known/oauth-protected-resource` (rewritten by APIM) |
+| `GET /learn-mcp/.well-known/oauth-protected-resource` | **200**, the same JSON as the root metadata (previously 401) |
+| `GET /.well-known/oauth-protected-resource` | 200 |
+
+## Next
+
+Happy-path test with Claude Code for both servers: DCR, Auth0 login, then `tools/call`. After that, check that the rate limit returns 429 on `learn-mcp` once a user goes past 10 calls/min.

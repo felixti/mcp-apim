@@ -1,9 +1,15 @@
 # mcp-apim
 
-POC: Azure API Management (Developer tier) as an MCP gateway. It tests two scenarios:
+POC: Azure API Management (Developer tier) as an MCP gateway, with Auth0 as the IdP. It tests two scenarios:
 
-1. A REST API exposed as an MCP server.
-2. An existing MCP server exposed and governed through APIM.
+| # | Scenario | MCP endpoint |
+|---|---|---|
+| 1 | REST API (Swagger Petstore) exposed as an MCP server | `https://apim-mcppoc-ommuh4.azure-api.net/petstore-mcp/mcp` |
+| 2 | Existing MCP server (Microsoft Learn) governed through APIM | `https://apim-mcppoc-ommuh4.azure-api.net/learn-mcp/mcp` |
+
+Both require an Auth0 access token (scope `mcp:tools`). MCP clients discover Auth0 through `/.well-known/oauth-protected-resource` (RFC 9728), register via DCR, and log in.
+
+Steps are documented in [`docs/`](docs/), from `00-discovery` to `04-existing-mcp-server`.
 
 The APIM instance is temporary and gets deleted once the POC validates.
 
@@ -32,4 +38,5 @@ docs/           One numbered file per step (NN-*.md)
 - `policies/fragments/<fragment-id>.xml`: reusable policy fragments (`<fragment>` root), deployed as `Microsoft.ApiManagement/service/policyFragments` and included with `<include-fragment fragment-id="..."/>`:
   - `mcp-validate-jwt`: Auth0 JWT validation, used in inbound.
   - `mcp-auth-challenge`: 401 + `WWW-Authenticate resource_metadata`, used in on-error.
+  - `mcp-protected-resource-metadata`: RFC 9728 metadata response, used by `/.well-known/oauth-protected-resource` and before auth in pass-through MCP servers.
 - MCP caveat: never read `context.Response.Body` in policies that cover MCP servers, because it breaks streaming.
