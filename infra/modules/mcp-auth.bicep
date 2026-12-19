@@ -12,6 +12,9 @@ param auth0Issuer string = 'https://dev-felixti.us.auth0.com/'
 @description('Scope required on access tokens.')
 param mcpScope string = 'mcp:tools'
 
+@description('Auth0 pre-registered public client (PKCE, no secret). Public identifier, not a secret.')
+param preregisteredClientId string = 'RphpY0yuPH6tmjbUBxMXB415ibFHFobx'
+
 resource apim 'Microsoft.ApiManagement/service@2024-05-01' existing = {
   name: apimName
 }
@@ -45,6 +48,16 @@ resource nvScope 'Microsoft.ApiManagement/service/namedValues@2024-05-01' = {
   properties: {
     displayName: 'mcp-scope'
     value: mcpScope
+    secret: false
+  }
+}
+
+resource nvPrereg 'Microsoft.ApiManagement/service/namedValues@2024-05-01' = {
+  parent: apim
+  name: 'mcp-preregistered-client-id'
+  properties: {
+    displayName: 'mcp-preregistered-client-id'
+    value: preregisteredClientId
     secret: false
   }
 }
@@ -126,5 +139,27 @@ resource fragChallenge 'Microsoft.ApiManagement/service/policyFragments@2024-05-
   dependsOn: [ nvAudience ]
 }
 
-output namedValues array = [ nvIssuer.name, nvAudience.name, nvScope.name ]
+// Client-type restrictions (checked on the "azp" claim after mcp-validate-jwt).
+resource fragRequireCimd 'Microsoft.ApiManagement/service/policyFragments@2024-05-01' = {
+  parent: apim
+  name: 'mcp-require-cimd-client'
+  properties: {
+    description: 'Allow only CIMD clients (azp is an https URL); 403 otherwise'
+    format: 'rawxml'
+    value: loadTextContent('../../policies/fragments/mcp-require-cimd-client.xml')
+  }
+}
+
+resource fragRequirePrereg 'Microsoft.ApiManagement/service/policyFragments@2024-05-01' = {
+  parent: apim
+  name: 'mcp-require-preregistered-client'
+  properties: {
+    description: 'Allow only the pre-registered Auth0 client (azp); 403 otherwise'
+    format: 'rawxml'
+    value: loadTextContent('../../policies/fragments/mcp-require-preregistered-client.xml')
+  }
+  dependsOn: [ nvPrereg ]
+}
+
+output namedValues array = [ nvIssuer.name, nvAudience.name, nvScope.name, nvPrereg.name ]
 output metadataUrl string = '${audience}/.well-known/oauth-protected-resource'

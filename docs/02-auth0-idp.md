@@ -67,3 +67,7 @@ The Auth0 API identifier is the APIM gateway root, not a per-server URL. APIM se
 ### Secrets
 
 None so far: DCR clients are public (PKCE, no secret). If an M2M test app is added later, its secret goes only to `kv-agentpoc-jt75`.
+
+## Update (2026-12-18): CIMD and a pre-registered client
+
+`scripts/auth0-setup.sh` now runs 6 steps. It also enables CIMD (static and dynamic) and creates the public app `MCP pre-registered client`. See [05](05-cimd-and-preregistered-client.md).

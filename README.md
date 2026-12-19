@@ -6,10 +6,12 @@ POC: Azure API Management (Developer tier) as an MCP gateway, with Auth0 as the 
 |---|---|---|
 | 1 | REST API (Swagger Petstore) exposed as an MCP server | `https://apim-mcppoc-ommuh4.azure-api.net/petstore-mcp/mcp` |
 | 2 | Existing MCP server (Microsoft Learn) governed through APIM | `https://apim-mcppoc-ommuh4.azure-api.net/learn-mcp/mcp` |
+| 3a | Public MCP server (DeepWiki), **CIMD clients only** | `https://apim-mcppoc-ommuh4.azure-api.net/deepwiki-mcp/mcp` |
+| 3b | Public MCP server (Context7), **pre-registered client id only** | `https://apim-mcppoc-ommuh4.azure-api.net/context7-mcp/mcp` |
 
-Both require an Auth0 access token (scope `mcp:tools`). MCP clients discover Auth0 through `/.well-known/oauth-protected-resource` (RFC 9728), register via DCR, and log in.
+Both require an Auth0 access token (scope `mcp:tools`). MCP clients discover Auth0 through `/.well-known/oauth-protected-resource` (RFC 9728), get a `client_id` through pre-registration, CIMD or DCR (see [docs/05](docs/05-cimd-and-preregistered-client.md)), and log in.
 
-Steps are documented in [`docs/`](docs/), from `00-discovery` to `04-existing-mcp-server`.
+Steps are documented in [`docs/`](docs/), from `00-discovery` to `05-cimd-and-preregistered-client`.
 
 The APIM instance is temporary and gets deleted once the POC validates.
 
@@ -17,7 +19,7 @@ The APIM instance is temporary and gets deleted once the POC validates.
 
 ```
 infra/          Bicep (subscription scope) — RG + APIM
-  modules/      apim.bicep
+  modules/      apim, mcp-auth, petstore, learn-mcp, mcp-passthrough (generic remote MCP)
 policies/       APIM policies as XML, loaded by Bicep (one file per scope)
 scripts/        deploy.sh (what-if | apply), destroy.sh
 docs/           One numbered file per step (NN-*.md)
@@ -38,5 +40,7 @@ docs/           One numbered file per step (NN-*.md)
 - `policies/fragments/<fragment-id>.xml`: reusable policy fragments (`<fragment>` root), deployed as `Microsoft.ApiManagement/service/policyFragments` and included with `<include-fragment fragment-id="..."/>`:
   - `mcp-validate-jwt`: Auth0 JWT validation, used in inbound.
   - `mcp-auth-challenge`: 401 + `WWW-Authenticate resource_metadata`, used in on-error.
+  - `mcp-require-cimd-client`: 403 unless the token's `azp` is a CIMD URL.
+  - `mcp-require-preregistered-client`: 403 unless `azp` equals the pre-registered client id.
   - `mcp-protected-resource-metadata`: RFC 9728 metadata response, used by `/.well-known/oauth-protected-resource` and before auth in pass-through MCP servers.
 - MCP caveat: never read `context.Response.Body` in policies that cover MCP servers, because it breaks streaming.

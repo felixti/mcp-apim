@@ -1,0 +1,78 @@
+# 05 — Client registration methods: CIMD vs pre-registered client id
+
+Date: 2026-12-18. Status: Auth0 applied; APIM code written, what-if reviewed, pending approval.
+
+## Background: how an MCP client gets a `client_id`
+
+Before an OAuth flow, an MCP client needs a `client_id` at the authorization server (Auth0). The MCP authorization spec (2025-11-25) lists 3 ways to get one, in this order of preference:
+
+| Priority | Method | How it works | `azp` in the Auth0 access token |
+|---|---|---|---|
+| 1 | **Pre-registered** | An admin creates the app in Auth0. The client is configured with a fixed `client_id`, e.g. `claude mcp add --client-id`. | the Auth0 client id, e.g. `RphpY0yu...` |
+| 2 | **CIMD** (Client ID Metadata Document) | The `client_id` **is an HTTPS URL** that serves a JSON document describing the client (name, redirect URIs...). The AS fetches it, so the client needs no registration call. The AS advertises support with `client_id_metadata_document_supported: true`. | the CIMD URL, e.g. `https://claude.ai/oauth/claude-code-client-metadata` |
+| 3 | **DCR** (Dynamic Client Registration) | The client `POST`s to `/oidc/register` and gets a new `client_id` back. | `tpc_...` (Auth0 third-party client) |
+
+Why CIMD matters:
+
+- DCR creates one app per client install and lets anyone write to the tenant.
+- With CIMD, the client's identity is a URL on a domain its vendor controls, so the AS knows who the client really is (for example, `claude.ai` is Claude Code). Nothing piles up in the tenant.
+
+## Auth0 configuration (applied with `scripts/auth0-setup.sh`, steps 5–6)
+
+| Setting | Value | API field |
+|---|---|---|
+| CIMD registration | on | `tenants/settings.client_id_metadata_document_supported` |
+| Dynamic CIMD registration (clients self-register at runtime) | on (available on the free plan) | `client_id_metadata_document_dynamic_registration_supported` |
+| Pre-registered app `MCP pre-registered client` | native, first-party, public (`token_endpoint_auth_method: none`, PKCE), callbacks `http://localhost:8765/callback` and `http://127.0.0.1:8765/callback` | `POST /api/v2/clients` |
+
+Checks:
+
+- Auth0's `/.well-known/oauth-authorization-server` now returns `client_id_metadata_document_supported: true`. DCR's `registration_endpoint` is still there.
+- `POST /api/v2/clients/cimd/preview` validated two real CIMD documents:
+  - `https://claude.ai/oauth/claude-code-client-metadata` (Claude Code): valid, no violations.
+  - `https://vscode.dev/oauth/client-metadata.json` (Visual Studio Code): valid, no violations.
+- The API's user access policy is `allow_all`, so the first-party pre-registered app needs no client grant. The third-party default grant from step 2 already covers DCR and CIMD clients.
+- Secrets: none. The pre-registered client is public (PKCE), so its `client_id` is a public identifier and is committed in `infra/modules/mcp-auth.bicep`.
+
+Source: https://auth0.com/docs/get-started/auth0-overview/create-applications/register-applications-with-cimd and https://auth0.com/docs/ai-agents-mcp/personal-agents/tokens-and-claims. With the default Auth0 token profile, the CIMD URL is in `azp`; with RFC 9068 it is in `client_id`.
+
+## APIM: one MCP server per registration method
+
+| MCP server | Backend | Allowed clients | Fragment |
+|---|---|---|---|
+| `deepwiki-mcp` | `https://mcp.deepwiki.com/mcp` | CIMD only: `azp` starts with `https://` | `mcp-require-cimd-client` |
+| `context7-mcp` | `https://mcp.context7.com/mcp` | Pre-registered only: `azp == {{mcp-preregistered-client-id}}` | `mcp-require-preregistered-client` |
+
+Both remote servers answered `initialize` with protocol `2025-06-18` (checked directly, no APIM).
+
+Policy order for each server (`policies/apis/{deepwiki,context7}-mcp.xml`):
+
+1. Metadata path: answer with `mcp-protected-resource-metadata` before auth. This works around APIM's rewrite on pass-through servers, see [04](04-existing-mcp-server.md).
+2. `mcp-validate-jwt`: issuer, audience and `mcp:tools` scope. Sets `context.Variables["jwt"]`.
+3. Client-type check on `azp`. If it fails, return **403** `unauthorized_client`. 403 is right because the token is valid; the client type is what is not allowed. Use 401 only for a missing or bad token.
+4. On error: `mcp-auth-challenge` returns 401 with `WWW-Authenticate: Bearer resource_metadata=...`.
+
+New reusable pieces:
+
+- `infra/modules/mcp-passthrough.bicep`: a generic pass-through MCP server (backend, MCP API and policy). A new remote server is about 10 lines in `main.bicep`.
+- Named value `mcp-preregistered-client-id`.
+- Fragments `mcp-require-cimd-client` and `mcp-require-preregistered-client`.
+
+What-if: 9 creates. The 13 modifications are noise on resources that are already applied and unchanged (XML formatting and server-filled defaults).
+
+## How to connect (Claude Code)
+
+```bash
+# CIMD: no flags needed. The client sees client_id_metadata_document_supported and uses its CIMD URL.
+claude mcp add --transport http deepwiki https://apim-mcppoc-ommuh4.azure-api.net/deepwiki-mcp/mcp
+
+# Pre-registered: fixed client id and the callback port registered in Auth0.
+claude mcp add --transport http context7 https://apim-mcppoc-ommuh4.azure-api.net/context7-mcp/mcp \
+  --client-id RphpY0yuPH6tmjbUBxMXB415ibFHFobx --callback-port 8765
+```
+
+Expected cross-checks:
+
+- A pre-registered token on `deepwiki-mcp` returns 403.
+- A CIMD token on `context7-mcp` returns 403.
+- `petstore-mcp` and `learn-mcp` accept any valid Auth0 token, whether it came from DCR, CIMD or the pre-registered client.

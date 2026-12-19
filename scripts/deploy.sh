@@ -26,7 +26,7 @@ case "$mode" in
   what-if) az deployment sub what-if "${common[@]}" --only-show-errors 2>&1 | redact ;;
   apply)
     az deployment sub create "${common[@]}" --only-show-errors \
-      --query "properties.outputs.{rg:resourceGroupName.value, apim:apimName.value, gateway:gatewayUrl.value, petstoreMcp:petstoreMcpEndpoint.value, learnMcp:learnMcpEndpoint.value}" -o table
+      --query "properties.outputs.{rg:resourceGroupName.value, apim:apimName.value, gateway:gatewayUrl.value, petstoreMcp:petstoreMcpEndpoint.value, learnMcp:learnMcpEndpoint.value, deepwikiMcp:deepwikiMcpEndpoint.value, context7Mcp:context7McpEndpoint.value}" -o table
     ;;
   *) echo "usage: $0 [what-if|apply]" >&2; exit 2 ;;
 esac

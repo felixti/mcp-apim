@@ -68,7 +68,40 @@ module learnMcp 'modules/learn-mcp.bicep' = {
   dependsOn: [ mcpAuth ] // policy uses the auth fragments
 }
 
+// Scenario 3: public MCP servers, each restricted to one client registration method.
+//   DeepWiki  -> CIMD clients only (Client ID Metadata Document).
+//   Context7  -> pre-registered Auth0 client only (client id).
+module deepwikiMcp 'modules/mcp-passthrough.bicep' = {
+  scope: rg
+  name: 'deepwiki-mcp'
+  params: {
+    apimName: apim.outputs.name
+    name: 'deepwiki-mcp'
+    displayName: 'DeepWiki MCP (CIMD)'
+    apiDescription: 'DeepWiki public MCP server; Auth0 token from a CIMD client required'
+    mcpServerUrl: 'https://mcp.deepwiki.com/mcp'
+    policyXml: loadTextContent('../policies/apis/deepwiki-mcp.xml')
+  }
+  dependsOn: [ mcpAuth ]
+}
+
+module context7Mcp 'modules/mcp-passthrough.bicep' = {
+  scope: rg
+  name: 'context7-mcp'
+  params: {
+    apimName: apim.outputs.name
+    name: 'context7-mcp'
+    displayName: 'Context7 MCP (pre-registered client)'
+    apiDescription: 'Context7 public MCP server; Auth0 token from the pre-registered client required'
+    mcpServerUrl: 'https://mcp.context7.com/mcp'
+    policyXml: loadTextContent('../policies/apis/context7-mcp.xml')
+  }
+  dependsOn: [ mcpAuth ]
+}
+
 output resourceGroupName string = rg.name
+output deepwikiMcpEndpoint string = deepwikiMcp.outputs.mcpEndpoint
+output context7McpEndpoint string = context7Mcp.outputs.mcpEndpoint
 output learnMcpEndpoint string = learnMcp.outputs.mcpEndpoint
 output petstoreMcpEndpoint string = petstore.outputs.mcpEndpoint
 output apimName string = apim.outputs.name

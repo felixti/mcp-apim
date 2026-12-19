@@ -1,0 +1,20 @@
+<!--
+  Fragment: mcp-require-cimd-client (inbound, after mcp-validate-jwt).
+  Accept only clients registered via Client ID Metadata Document (CIMD).
+  With the Auth0 token profile, a CIMD client's id (its HTTPS metadata URL) is in the "azp" claim,
+  e.g. https://claude.ai/oauth/claude-code-client-metadata. DCR clients have "tpc_..." ids and
+  pre-registered clients have plain Auth0 client ids, so both are rejected with 403.
+-->
+<fragment>
+  <choose>
+    <when condition="@(!((Jwt)context.Variables["jwt"]).Claims.GetValueOrDefault("azp", "").StartsWith("https://"))">
+      <return-response>
+        <set-status code="403" reason="Forbidden" />
+        <set-header name="Content-Type" exists-action="override">
+          <value>application/json</value>
+        </set-header>
+        <set-body>{"error":"unauthorized_client","error_description":"This MCP server only accepts clients registered via Client ID Metadata Document (CIMD)."}</set-body>
+      </return-response>
+    </when>
+  </choose>
+</fragment>

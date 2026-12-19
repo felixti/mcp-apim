@@ -1,0 +1,28 @@
+<!--
+  deepwiki-mcp: DeepWiki public MCP server behind APIM. Client registration: CIMD only.
+  Order: metadata (before auth) -> JWT -> CIMD client check.
+  Never touch context.Response.Body (breaks MCP streaming).
+-->
+<policies>
+  <inbound>
+    <base />
+    <!-- APIM rewrites resource_metadata for pass-through MCP APIs to /<path>/.well-known/... -->
+    <choose>
+      <when condition="@(context.Request.Url.Path.Contains(".well-known/oauth-protected-resource"))">
+        <include-fragment fragment-id="mcp-protected-resource-metadata" />
+      </when>
+    </choose>
+    <include-fragment fragment-id="mcp-validate-jwt" />
+    <include-fragment fragment-id="mcp-require-cimd-client" />
+  </inbound>
+  <backend>
+    <base />
+  </backend>
+  <outbound>
+    <base />
+  </outbound>
+  <on-error>
+    <base />
+    <include-fragment fragment-id="mcp-auth-challenge" />
+  </on-error>
+</policies>

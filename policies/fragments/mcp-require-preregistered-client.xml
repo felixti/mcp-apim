@@ -1,0 +1,18 @@
+<!--
+  Fragment: mcp-require-preregistered-client (inbound, after mcp-validate-jwt).
+  Accept only the pre-registered Auth0 public client (named value mcp-preregistered-client-id),
+  checked against the "azp" claim. CIMD and DCR clients are rejected with 403.
+-->
+<fragment>
+  <choose>
+    <when condition="@(((Jwt)context.Variables["jwt"]).Claims.GetValueOrDefault("azp", "") != "{{mcp-preregistered-client-id}}")">
+      <return-response>
+        <set-status code="403" reason="Forbidden" />
+        <set-header name="Content-Type" exists-action="override">
+          <value>application/json</value>
+        </set-header>
+        <set-body>{"error":"unauthorized_client","error_description":"This MCP server only accepts the pre-registered client. Configure your MCP client with --client-id."}</set-body>
+      </return-response>
+    </when>
+  </choose>
+</fragment>
