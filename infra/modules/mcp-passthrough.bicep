@@ -10,7 +10,7 @@ param name string
 param displayName string
 param apiDescription string
 
-@description('Remote MCP server endpoint (Streamable HTTP, MCP 2025-06-18 or later).')
+@description('Remote MCP server BASE URL, without the trailing /mcp: APIM appends "/mcp" when forwarding.')
 param mcpServerUrl string
 
 @description('Policy XML for this MCP server.')

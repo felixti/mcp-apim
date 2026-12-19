@@ -14,7 +14,17 @@
           <set-header name="Content-Type" exists-action="override">
             <value>application/json</value>
           </set-header>
-          <set-body>{"error":"forbidden","error_description":"Direct REST access is disabled. Use the MCP server at /petstore-mcp/mcp."}</set-body>
+          <!-- TEMP DIAGNOSTIC (2026-12-18): request shape to tell direct REST calls from MCP tool calls.
+             Header NAMES only, never values. Revert to the plain body once the discriminator is known. -->
+        <set-body>@(new JObject(
+            new JProperty("error", "forbidden"),
+            new JProperty("error_description", "Direct REST access is disabled. Use the MCP server at /petstore-mcp/mcp."),
+            new JProperty("diag_original_url", context.Request.OriginalUrl.ToString()),
+            new JProperty("diag_url", context.Request.Url.ToString()),
+            new JProperty("diag_header_names", string.Join(",", context.Request.Headers.Keys)),
+            new JProperty("diag_ip", context.Request.IpAddress),
+            new JProperty("diag_operation", context.Operation?.Id ?? "")
+          ).ToString())</set-body>
         </return-response>
       </when>
     </choose>

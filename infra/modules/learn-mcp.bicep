@@ -5,8 +5,8 @@
 
 param apimName string
 
-@description('Remote MCP server URL (full endpoint).')
-param mcpServerUrl string = 'https://learn.microsoft.com/api/mcp'
+@description('Remote MCP server BASE URL. APIM appends "/mcp" when forwarding (base + /mcp = real endpoint).')
+param mcpServerUrl string = 'https://learn.microsoft.com/api'
 
 resource apim 'Microsoft.ApiManagement/service@2024-06-01-preview' existing = {
   name: apimName

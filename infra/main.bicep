@@ -79,7 +79,7 @@ module deepwikiMcp 'modules/mcp-passthrough.bicep' = {
     name: 'deepwiki-mcp'
     displayName: 'DeepWiki MCP (CIMD)'
     apiDescription: 'DeepWiki public MCP server; Auth0 token from a CIMD client required'
-    mcpServerUrl: 'https://mcp.deepwiki.com/mcp'
+    mcpServerUrl: 'https://mcp.deepwiki.com'
     policyXml: loadTextContent('../policies/apis/deepwiki-mcp.xml')
   }
   dependsOn: [ mcpAuth ]
@@ -93,7 +93,7 @@ module context7Mcp 'modules/mcp-passthrough.bicep' = {
     name: 'context7-mcp'
     displayName: 'Context7 MCP (pre-registered client)'
     apiDescription: 'Context7 public MCP server; Auth0 token from the pre-registered client required'
-    mcpServerUrl: 'https://mcp.context7.com/mcp'
+    mcpServerUrl: 'https://mcp.context7.com'
     policyXml: loadTextContent('../policies/apis/context7-mcp.xml')
   }
   dependsOn: [ mcpAuth ]
