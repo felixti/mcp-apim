@@ -81,3 +81,17 @@ Applied. Both MCP servers return 401 without a token, and the 2 fragments exist 
 ## Next
 
 Happy-path test with Claude Code for both servers: DCR, Auth0 login, then `tools/call`. After that, check that the rate limit returns 429 on `learn-mcp` once a user goes past 10 calls/min.
+
+## Fix (2026-12-18): APIM appends `/mcp` to the backend URL
+
+With a real token, `learn-mcp` returned 404 `Profile 'mcp' not found` and `deepwiki-mcp` returned 404 `Not Found`. For pass-through MCP APIs, APIM forwards to `<backend url>/mcp`. Backends set to the full endpoint (`.../api/mcp`) therefore received `.../api/mcp/mcp`. Calling `/mcp/mcp` directly returns 404 on Learn, DeepWiki and Context7.
+
+Fix: backends hold the **base** URL:
+
+- `https://learn.microsoft.com/api`
+- `https://mcp.deepwiki.com`
+- `https://mcp.context7.com`
+
+The `mcpServerUrl` parameter is documented as "base URL, without `/mcp`". Note that the AI-Gateway lab sample uses the full URL.
+
+Verified with an Auth0 token: `initialize` returns 200 with the remote `serverInfo` (Microsoft Learn MCP Server; DeepWiki 4.0.2), and `tools/list` returns each server's tools.

@@ -21,7 +21,7 @@ The APIM instance is temporary and gets deleted once the POC validates.
 infra/          Bicep (subscription scope) — RG + APIM
   modules/      apim, mcp-auth, petstore, learn-mcp, mcp-passthrough (generic remote MCP)
 policies/       APIM policies as XML, loaded by Bicep (one file per scope)
-scripts/        deploy.sh (what-if | apply), auth0-setup.sh, smoke-test.sh, destroy.sh
+scripts/        deploy.sh (what-if | apply), auth0-setup.sh, smoke-test.sh, get-token.py, destroy.sh
 docs/           One numbered file per step (NN-*.md)
 ```
 

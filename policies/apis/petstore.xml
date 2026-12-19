@@ -1,30 +1,24 @@
 <!--
   petstore (REST source API for petstore-mcp). Owner decision 2026-12-18: no direct REST access;
   the Petstore is reachable only through the MCP server (petstore-mcp, Auth0-protected).
-  MCP tool calls run this API's operations internally, so block only requests whose ORIGINAL
-  URL targets the REST path (/petstore/...), not those that entered through /petstore-mcp/mcp.
+
+  How MCP tool calls are told apart (measured 2026-12-18, see docs/03):
+    - OriginalUrl is /petstore/... in BOTH cases, so it can't be used.
+    - MCP tool calls are dispatched by APIM internally over loopback: IpAddress = 127.0.0.1
+      (and an X-Forwarded-For header is added). Direct calls carry the client's public IP.
+    - IpAddress is the TCP peer, so a client can't spoof it (unlike X-Forwarded-For).
 -->
 <policies>
   <inbound>
     <base />
     <choose>
-      <when condition="@(context.Request.OriginalUrl.Path.StartsWith("/petstore/") || context.Request.OriginalUrl.Path == "/petstore")">
+      <when condition="@(context.Request.IpAddress != "127.0.0.1")">
         <return-response>
           <set-status code="403" reason="Forbidden" />
           <set-header name="Content-Type" exists-action="override">
             <value>application/json</value>
           </set-header>
-          <!-- TEMP DIAGNOSTIC (2026-12-18): request shape to tell direct REST calls from MCP tool calls.
-             Header NAMES only, never values. Revert to the plain body once the discriminator is known. -->
-        <set-body>@(new JObject(
-            new JProperty("error", "forbidden"),
-            new JProperty("error_description", "Direct REST access is disabled. Use the MCP server at /petstore-mcp/mcp."),
-            new JProperty("diag_original_url", context.Request.OriginalUrl.ToString()),
-            new JProperty("diag_url", context.Request.Url.ToString()),
-            new JProperty("diag_header_names", string.Join(",", context.Request.Headers.Keys)),
-            new JProperty("diag_ip", context.Request.IpAddress),
-            new JProperty("diag_operation", context.Operation?.Id ?? "")
-          ).ToString())</set-body>
+          <set-body>{"error":"forbidden","error_description":"Direct REST access is disabled. Use the MCP server at /petstore-mcp/mcp."}</set-body>
         </return-response>
       </when>
     </choose>

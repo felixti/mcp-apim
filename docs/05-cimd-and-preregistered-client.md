@@ -94,3 +94,15 @@ Still to verify with a browser login (owner):
 ## First login attempt (2026-12-18)
 
 DeepWiki through Claude Code: the CIMD registration worked (Auth0 log: `Create a dynamic CIMD client`). The login then failed on the audience trailing slash, now fixed; see [02](02-auth0-idp.md#fix-2026-12-18-audience-needs-a-trailing-slash). Retry the login.
+
+## Second login attempt (2026-12-18)
+
+The Claude Code login on DeepWiki succeeded: CIMD signup, login and token. The token claims are `aud=<gateway>/`, `scope=mcp:tools offline_access`, and `azp=https://claude.ai/oauth/claude-code-client-metadata`. This confirms that `azp` holds the CIMD URL.
+
+- `deepwiki-mcp` then failed with a 404 from the backend URL bug, now fixed; see [04](04-existing-mcp-server.md).
+- `context7-mcp` with the same CIMD token returned **403** `unauthorized_client`, as designed.
+
+- [x] `deepwiki` through CIMD: authenticated, and `initialize` and `tools/list` work through APIM.
+- [x] Cross-check: a CIMD token on `context7-mcp` gets 403.
+- [ ] `context7` with `--client-id`: log in, then `tools/call`.
+- [ ] Cross-check: a pre-registered token on `deepwiki-mcp` gets 403. Use `scripts/get-token.py`.

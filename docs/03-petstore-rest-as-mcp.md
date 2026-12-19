@@ -84,4 +84,22 @@ Result after apply:
 - `GET /petstore/store/inventory` returns 403 `{"error":"forbidden",...}`.
 - `GET /petstore` returns 404, because no operation matches.
 - `scripts/smoke-test.sh` passes everything; the 403 check is now part of it.
-- [ ] Pending: `tools/call` on `petstore-mcp` through a logged-in client still works. If it returns 403, the original-URL check is wrong for MCP tool calls; the fallback is to remove `petstorePolicy`.
+- [x] `tools/call` on `petstore-mcp` with a real token: broken at first, fixed below. If it returns 403, the original-URL check is wrong for MCP tool calls; the fallback is to remove `petstorePolicy`.
+
+## Fix (2026-12-18): the REST block also blocked MCP tool calls
+
+With a real token, `tools/call getInventory` returned the 403 body. A temporary diagnostic body (header **names** only) compared the two paths:
+
+| | MCP tool call | Direct REST call |
+|---|---|---|
+| `OriginalUrl` | `/petstore/store/inventory` | `/petstore/store/inventory` (the same, so it can't tell them apart) |
+| `IpAddress` | `127.0.0.1` (APIM internal loopback dispatch) | the client's public IP |
+| Headers | adds `X-Forwarded-For` | — |
+
+New rule: block when `context.Request.IpAddress != "127.0.0.1"`. `IpAddress` is the TCP peer, so a client can't spoof it; a forged `X-Forwarded-For: 127.0.0.1` still gets 403. The diagnostic body was removed.
+
+Verified with an Auth0 token:
+
+- `tools/call getInventory` returns live inventory.
+- Direct `GET /petstore/store/inventory` returns 403.
+- A direct call with a spoofed `X-Forwarded-For` returns 403.

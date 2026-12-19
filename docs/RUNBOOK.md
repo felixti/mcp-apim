@@ -142,6 +142,17 @@ Expected results:
 | context7 | `--client-id` | tools work. A CIMD or DCR token gets 403 `unauthorized_client`. |
 | learn | any | the 11th call within 60 s gets 429 |
 
+## 7b. Get a token without an MCP client (curl / MCP Inspector)
+
+```bash
+scripts/get-token.py          # browser login as the pre-registered client -> .token (mode 600, git-ignored)
+curl -H "authorization: Bearer $(cat .token)" -H 'content-type: application/json' \
+     -H 'accept: application/json, text/event-stream' $GATEWAY/petstore-mcp/mcp \
+     -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"getInventory","arguments":{}}}'
+```
+
+This uses authorization code + PKCE with the pre-registered client, and the token is never printed. It works on every server except `deepwiki-mcp`, which is CIMD-only and returns 403. Tokens last 1 h.
+
 ## 8. Change policies
 
 1. Edit the XML in `policies/`:
@@ -158,6 +169,8 @@ To add a new remote MCP server, add a `mcp-passthrough.bicep` module in `infra/m
 
 | Symptom | Cause | Fix / note |
 |---|---|---|
+| Pass-through MCP returns 404 (`Not Found`, `Profile 'mcp' not found`) once authenticated | APIM forwards to `<backend url>/mcp` | Set the backend to the **base** URL (`https://mcp.deepwiki.com`, not `.../mcp`) |
+| A policy blocking the source REST API also breaks the MCP tools built from it | MCP tool calls run the REST operation internally with the same `OriginalUrl` | Tell them apart by `context.Request.IpAddress == "127.0.0.1"` (internal loopback). Never use `X-Forwarded-For`, because it can be spoofed |
 | Auth0 shows "Oops!, something went wrong" at login; the Auth0 logs say `Service not found: https://<gateway>/` | The MCP client canonicalizes the PRM `resource` to `https://host/` (with a trailing slash) and sends it as `resource=`. The API identifier had no slash. | The API identifier, `mcp-audience` and PRM `resource` all use the trailing slash. Auth0 identifiers can't be edited, so create a new API and delete the old one. |
 | `auth0-setup.sh` says the grant "exists" for a new API | Auth0's `client-grants?audience=` filter ignores a trailing slash | The script compares the audience exactly in Python |
 | A pass-through MCP returns `resource_metadata=<gateway>/<path>/.well-known/...`, and that URL returns 401 (the client loops) | APIM rewrites the challenge for pass-through MCP APIs | Each pass-through policy answers `*.well-known/oauth-protected-resource` with the `mcp-protected-resource-metadata` fragment **before** `validate-jwt` |
