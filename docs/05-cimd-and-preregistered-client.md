@@ -1,6 +1,6 @@
 # 05 — Client registration methods: CIMD vs pre-registered client id
 
-Date: 2026-12-18. Status: Auth0 applied; APIM code written, what-if reviewed, pending approval.
+Date: 2026-12-18. Status: **Auth0 and APIM applied**. Negative paths verified; the happy path and the 403 cross-checks need a real login.
 
 ## Background: how an MCP client gets a `client_id`
 
@@ -76,3 +76,17 @@ Expected cross-checks:
 - A pre-registered token on `deepwiki-mcp` returns 403.
 - A CIMD token on `context7-mcp` returns 403.
 - `petstore-mcp` and `learn-mcp` accept any valid Auth0 token, whether it came from DCR, CIMD or the pre-registered client.
+
+## Apply result (2026-12-18)
+
+| Check | `deepwiki-mcp` | `context7-mcp` |
+|---|---|---|
+| `initialize` without token | 401 + `resource_metadata=<gateway>/deepwiki-mcp/.well-known/oauth-protected-resource` | 401 + `resource_metadata=<gateway>/context7-mcp/.well-known/oauth-protected-resource` |
+| Rewritten metadata path | 200 | 200 |
+| Bogus token | 401 | 401 |
+
+Still to verify with a browser login (owner):
+
+- [ ] `deepwiki` connected through CIMD: `tools/call` succeeds.
+- [ ] `context7` connected with `--client-id`: `tools/call` succeeds.
+- [ ] Cross-checks: each server returns 403 to the other client type.
