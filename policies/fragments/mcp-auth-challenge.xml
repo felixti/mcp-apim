@@ -1,5 +1,6 @@
 <!--
   Fragment: mcp-auth-challenge (use in <on-error>).
+  {{mcp-audience}} ends with "/", so no slash before .well-known.
   When validate-jwt fails, answer 401 with the RFC 9728 pointer so MCP clients start OAuth with Auth0.
 -->
 <fragment>
@@ -8,7 +9,7 @@
       <return-response>
         <set-status code="401" reason="Unauthorized" />
         <set-header name="WWW-Authenticate" exists-action="override">
-          <value>Bearer resource_metadata="{{mcp-audience}}/.well-known/oauth-protected-resource"</value>
+          <value>Bearer resource_metadata="{{mcp-audience}}.well-known/oauth-protected-resource"</value>
         </set-header>
         <set-header name="Content-Type" exists-action="override">
           <value>application/json</value>

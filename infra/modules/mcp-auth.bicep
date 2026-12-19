@@ -19,8 +19,10 @@ resource apim 'Microsoft.ApiManagement/service@2024-05-01' existing = {
   name: apimName
 }
 
-// One audience for every MCP server = gateway root (matches the Auth0 API identifier).
-var audience = apim.properties.gatewayUrl
+// One audience for every MCP server = gateway root WITH trailing slash (= Auth0 API identifier).
+// MCP clients canonicalize the PRM "resource" URL, and an origin-only URL always serializes
+// with "/" (https://host/). Without the slash Auth0 fails with "Service not found".
+var audience = '${apim.properties.gatewayUrl}/'
 
 resource nvIssuer 'Microsoft.ApiManagement/service/namedValues@2024-05-01' = {
   parent: apim
@@ -162,4 +164,4 @@ resource fragRequirePrereg 'Microsoft.ApiManagement/service/policyFragments@2024
 }
 
 output namedValues array = [ nvIssuer.name, nvAudience.name, nvScope.name, nvPrereg.name ]
-output metadataUrl string = '${audience}/.well-known/oauth-protected-resource'
+output metadataUrl string = '${audience}.well-known/oauth-protected-resource'

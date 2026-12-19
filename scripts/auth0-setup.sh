@@ -11,7 +11,8 @@
 #   6. Pre-registered public client (fixed client_id, PKCE, no secret) for MCP clients run with --client-id.
 set -euo pipefail
 
-AUDIENCE="${AUDIENCE:-https://apim-mcppoc-ommuh4.azure-api.net}"
+# Trailing slash is required: MCP clients send resource=https://host/ (canonical origin URL).
+AUDIENCE="${AUDIENCE:-https://apim-mcppoc-ommuh4.azure-api.net/}"
 API_NAME="APIM MCP POC"
 SCOPE="mcp:tools"
 CONNECTION="Username-Password-Authentication"
