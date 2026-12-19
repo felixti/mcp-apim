@@ -40,7 +40,8 @@ JSON
 fi
 
 echo "2/6 default grant for third-party (DCR) clients"
-if a0 api get "client-grants?audience=$AUDIENCE" | jq_py "import sys; sys.exit(0 if any(g.get('default_for')=='third_party_clients' for g in d) else 1)"; then
+# Compare the audience exactly: the ?audience= filter ignores a trailing slash.
+if a0 api get "client-grants?per_page=100" | jq_py "import sys; sys.exit(0 if any(g.get('default_for')=='third_party_clients' and g.get('audience')=='$AUDIENCE' for g in d) else 1)"; then
   echo "    exists"
 else
   a0 api post "client-grants" --data "{

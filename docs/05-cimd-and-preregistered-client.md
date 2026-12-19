@@ -90,3 +90,7 @@ Still to verify with a browser login (owner):
 - [ ] `deepwiki` connected through CIMD: `tools/call` succeeds.
 - [ ] `context7` connected with `--client-id`: `tools/call` succeeds.
 - [ ] Cross-checks: each server returns 403 to the other client type.
+
+## First login attempt (2026-12-18)
+
+DeepWiki through Claude Code: the CIMD registration worked (Auth0 log: `Create a dynamic CIMD client`). The login then failed on the audience trailing slash, now fixed; see [02](02-auth0-idp.md#fix-2026-12-18-audience-needs-a-trailing-slash). Retry the login.

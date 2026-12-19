@@ -75,12 +75,12 @@ scripts/deploy.sh what-if
 
 ```bash
 mise exec -- auth0 login                 # interactive: "As a user", confirm the device code, pick the tenant
-AUDIENCE=$GATEWAY AUTH0_DOMAIN=<tenant>.us.auth0.com scripts/auth0-setup.sh
+AUDIENCE=$GATEWAY/ AUTH0_DOMAIN=<tenant>.us.auth0.com scripts/auth0-setup.sh
 ```
 
 The script is idempotent. Its 6 steps:
 
-1. Creates the API (resource server) with identifier = `$GATEWAY` and scope `mcp:tools`.
+1. Creates the API (resource server) with identifier = `$GATEWAY/`, **with a trailing slash**, and scope `mcp:tools`.
 2. Creates a default client grant for third-party clients (DCR/CIMD): user-delegated, `mcp:tools`.
 3. Sets the tenant `default_audience` = `$GATEWAY` and enables DCR in `strict` mode.
 4. Promotes `Username-Password-Authentication` to a domain-level connection, so third-party clients can log in.
@@ -158,6 +158,8 @@ To add a new remote MCP server, add a `mcp-passthrough.bicep` module in `infra/m
 
 | Symptom | Cause | Fix / note |
 |---|---|---|
+| Auth0 shows "Oops!, something went wrong" at login; the Auth0 logs say `Service not found: https://<gateway>/` | The MCP client canonicalizes the PRM `resource` to `https://host/` (with a trailing slash) and sends it as `resource=`. The API identifier had no slash. | The API identifier, `mcp-audience` and PRM `resource` all use the trailing slash. Auth0 identifiers can't be edited, so create a new API and delete the old one. |
+| `auth0-setup.sh` says the grant "exists" for a new API | Auth0's `client-grants?audience=` filter ignores a trailing slash | The script compares the audience exactly in Python |
 | A pass-through MCP returns `resource_metadata=<gateway>/<path>/.well-known/...`, and that URL returns 401 (the client loops) | APIM rewrites the challenge for pass-through MCP APIs | Each pass-through policy answers `*.well-known/oauth-protected-resource` with the `mcp-protected-resource-metadata` fragment **before** `validate-jwt` |
 | Bicep warning BCP037 on `mcpTools`, `backendId`, `mcpProperties` | Bicep types don't model MCP APIs yet | Expected. The shape comes from `Azure-Samples/AI-Gateway` (MIT), API version `2024-06-01-preview` |
 | what-if shows `~` on unchanged resources (`format xml => rawxml`, `isAgent`, `subscriptionKeyParameterNames`, `natGatewayState`, petstore contact/license) | Server-side defaults and XML normalization | Noise. Review only the resources you changed |

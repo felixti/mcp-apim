@@ -71,3 +71,18 @@ None so far: DCR clients are public (PKCE, no secret). If an M2M test app is add
 ## Update (2026-12-18): CIMD and a pre-registered client
 
 `scripts/auth0-setup.sh` now runs 6 steps. It also enables CIMD (static and dynamic) and creates the public app `MCP pre-registered client`. See [05](05-cimd-and-preregistered-client.md).
+
+## Fix (2026-12-18): audience needs a trailing slash
+
+The first real login (DeepWiki, CIMD) reached Auth0, where the dynamic CIMD client was created. Auth0 then showed a generic error page. The Auth0 logs said `Service not found: https://apim-mcppoc-ommuh4.azure-api.net/`.
+
+- Cause: the MCP client canonicalizes the PRM `resource` URL. An origin-only URL always serializes with `/`, and the client sends that as `resource=`. The API identifier had no slash.
+- Fix (approved and applied):
+  1. Created a new API with identifier `https://apim-mcppoc-ommuh4.azure-api.net/` and a default third-party grant. Set `default_audience` to it.
+  2. Deleted the old API (`.../azure-api.net`, no slash) and its grant. They had never issued a token.
+  3. APIM: `mcp-audience` = `<gatewayUrl>/`. The challenge became `{{mcp-audience}}.well-known/oauth-protected-resource`, with no double slash.
+  4. Script fix: `client-grants?audience=` ignores the trailing slash and returned the old grant, so `auth0-setup.sh` now compares the audience exactly.
+- Verification:
+  - PRM `resource` = `https://apim-mcppoc-ommuh4.azure-api.net/`.
+  - `/authorize` with `resource=<gateway>/` returns 302 to `/u/login` for the pre-registered client and for the Claude Code CIMD client.
+  - The smoke test passes all 20 checks.
