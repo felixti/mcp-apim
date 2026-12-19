@@ -1,0 +1,31 @@
+<!--
+  petstore (REST source API for petstore-mcp). Owner decision 2026-12-18: no direct REST access;
+  the Petstore is reachable only through the MCP server (petstore-mcp, Auth0-protected).
+  MCP tool calls run this API's operations internally, so block only requests whose ORIGINAL
+  URL targets the REST path (/petstore/...), not those that entered through /petstore-mcp/mcp.
+-->
+<policies>
+  <inbound>
+    <base />
+    <choose>
+      <when condition="@(context.Request.OriginalUrl.Path.StartsWith("/petstore/") || context.Request.OriginalUrl.Path == "/petstore")">
+        <return-response>
+          <set-status code="403" reason="Forbidden" />
+          <set-header name="Content-Type" exists-action="override">
+            <value>application/json</value>
+          </set-header>
+          <set-body>{"error":"forbidden","error_description":"Direct REST access is disabled. Use the MCP server at /petstore-mcp/mcp."}</set-body>
+        </return-response>
+      </when>
+    </choose>
+  </inbound>
+  <backend>
+    <base />
+  </backend>
+  <outbound>
+    <base />
+  </outbound>
+  <on-error>
+    <base />
+  </on-error>
+</policies>

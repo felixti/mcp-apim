@@ -37,6 +37,16 @@ resource petstore 'Microsoft.ApiManagement/service/apis@2024-06-01-preview' = {
   }
 }
 
+// Block direct REST calls; the API is reachable only through petstore-mcp.
+resource petstorePolicy 'Microsoft.ApiManagement/service/apis/policies@2024-06-01-preview' = {
+  parent: petstore
+  name: 'policy'
+  properties: {
+    format: 'rawxml'
+    value: loadTextContent('../../policies/apis/petstore.xml')
+  }
+}
+
 resource petstoreMcp 'Microsoft.ApiManagement/service/apis@2024-06-01-preview' = {
   parent: apim
   name: 'petstore-mcp'
