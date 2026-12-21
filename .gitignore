@@ -6,3 +6,4 @@ infra/**/*.json
 
 # Access tokens from scripts/get-token.py
 .token
+.token.*

@@ -22,6 +22,9 @@ param tags object = {
   lifecycle: 'delete-after-validation'
 }
 
+@description('API paths of every MCP server; each is its own OAuth protected resource / Auth0 API.')
+var mcpServerPaths = [ 'petstore-mcp', 'learn-mcp', 'deepwiki-mcp', 'context7-mcp' ]
+
 resource rg 'Microsoft.Resources/resourceGroups@2024-03-01' = {
   name: resourceGroupName
   location: location
@@ -45,6 +48,7 @@ module mcpAuth 'modules/mcp-auth.bicep' = {
   name: 'mcp-auth'
   params: {
     apimName: apim.outputs.name
+    mcpServerPaths: mcpServerPaths
   }
 }
 
@@ -104,5 +108,6 @@ output deepwikiMcpEndpoint string = deepwikiMcp.outputs.mcpEndpoint
 output context7McpEndpoint string = context7Mcp.outputs.mcpEndpoint
 output learnMcpEndpoint string = learnMcp.outputs.mcpEndpoint
 output petstoreMcpEndpoint string = petstore.outputs.mcpEndpoint
+output protectedResources array = mcpAuth.outputs.protectedResources
 output apimName string = apim.outputs.name
 output gatewayUrl string = apim.outputs.gatewayUrl

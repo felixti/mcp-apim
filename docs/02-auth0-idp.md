@@ -1,5 +1,7 @@
 # 02 — Auth0 as the IdP for the MCP servers
 
+> **Superseded in part (2026-12-21):** the single gateway-wide audience described here was replaced by one audience per MCP server. See [06](06-per-server-audience.md).
+
 Date: 2026-12-18. Status: **Auth0 side done** (APIM policies pending).
 
 ## Why

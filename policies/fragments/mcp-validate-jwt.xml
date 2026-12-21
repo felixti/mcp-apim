@@ -1,14 +1,17 @@
 <!--
-  Fragment: mcp-validate-jwt (use in <inbound>).
-  Validates the Auth0 access token (issuer, audience = gateway root, scope mcp:tools),
-  stores it in context.Variables["jwt"], then strips it so it never reaches a backend.
+  Fragment: mcp-validate-jwt (inbound, after mcp-resource).
+  Validates the Auth0 access token for THIS MCP server only:
+    - signature via Auth0 JWKS (openid-config), issuer = Auth0 tenant
+    - audience = context.Variables["mcpResource"] (per-server; a token for another server is rejected)
+    - scope contains {{mcp-scope}}; expiry required
+  Stores it in context.Variables["jwt"], then strips it so it never reaches a backend (no token passthrough).
   Pair with mcp-auth-challenge in <on-error>.
 -->
 <fragment>
-  <validate-jwt header-name="Authorization" require-scheme="Bearer" failed-validation-httpcode="401" failed-validation-error-message="Unauthorized" output-token-variable-name="jwt">
+  <validate-jwt header-name="Authorization" require-scheme="Bearer" require-expiration-time="true" require-signed-tokens="true" failed-validation-httpcode="401" failed-validation-error-message="Unauthorized" output-token-variable-name="jwt">
     <openid-config url="{{auth0-issuer}}.well-known/openid-configuration" />
     <audiences>
-      <audience>{{mcp-audience}}</audience>
+      <audience>@((string)context.Variables["mcpResource"])</audience>
     </audiences>
     <issuers>
       <issuer>{{auth0-issuer}}</issuer>

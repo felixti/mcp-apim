@@ -1,8 +1,9 @@
 <!--
   Fragment: mcp-protected-resource-metadata.
-  Returns the RFC 9728 Protected Resource Metadata. "resource" = gateway root = Auth0 API identifier.
-  Used by the /.well-known/oauth-protected-resource API and by pass-through MCP servers
-  (APIM rewrites their resource_metadata to /<api-path>/.well-known/oauth-protected-resource).
+  Returns the RFC 9728 Protected Resource Metadata for ONE MCP server: "resource" =
+  context.Variables["mcpResource"] (set by mcp-resource, or by the root PRM API from its allow-list).
+  The resource value equals the server's canonical URI = its own Auth0 API identifier, so the token a
+  client gets for it (RFC 8707 resource parameter) is valid for this server only.
 -->
 <fragment>
   <return-response>
@@ -13,11 +14,13 @@
     <set-header name="Cache-Control" exists-action="override">
       <value>public, max-age=300</value>
     </set-header>
-    <set-body>{
-  "resource": "{{mcp-audience}}",
-  "authorization_servers": ["{{auth0-issuer}}"],
-  "scopes_supported": ["{{mcp-scope}}"],
-  "bearer_methods_supported": ["header"]
-}</set-body>
+    <set-body>@{
+      return new JObject(
+        new JProperty("resource", (string)context.Variables["mcpResource"]),
+        new JProperty("authorization_servers", new JArray("{{auth0-issuer}}")),
+        new JProperty("scopes_supported", new JArray("{{mcp-scope}}")),
+        new JProperty("bearer_methods_supported", new JArray("header"))
+      ).ToString();
+    }</set-body>
   </return-response>
 </fragment>

@@ -104,5 +104,5 @@ The Claude Code login on DeepWiki succeeded: CIMD signup, login and token. The t
 
 - [x] `deepwiki` through CIMD: authenticated, and `initialize` and `tools/list` work through APIM.
 - [x] Cross-check: a CIMD token on `context7-mcp` gets 403.
-- [ ] `context7` with `--client-id`: log in, then `tools/call`.
-- [ ] Cross-check: a pre-registered token on `deepwiki-mcp` gets 403. Use `scripts/get-token.py`.
+- [x] `context7` with the pre-registered client: token via `scripts/get-token.py context7-mcp`, then `tools/list` returns `resolve-library-id` and `query-docs` (2026-12-21).
+- [x] Cross-check: the pre-registered client can't get a deepwiki token at all. Since [06](06-per-server-audience.md), Auth0 refuses it: `not authorized to access resource server`. APIM's 403 stays as the second line of defense.

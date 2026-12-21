@@ -1,0 +1,10 @@
+<!--
+  Fragment: mcp-resource (first thing in every MCP server's <inbound>).
+  Sets context.Variables["mcpResource"] = this MCP server's canonical URI = its Auth0 API identifier:
+      {{mcp-gateway-url}}/<api path>/mcp     e.g. https://<apim>.azure-api.net/petstore-mcp/mcp
+  Built from the API's configured path (context.Api.Path, which starts with "/", hence Trim), never from request input, so a client
+  can't steer which audience is checked. Every later fragment reads this variable.
+-->
+<fragment>
+  <set-variable name="mcpResource" value="@("{{mcp-gateway-url}}/" + context.Api.Path.Trim('/') + "/mcp")" />
+</fragment>

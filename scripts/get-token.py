@@ -1,21 +1,24 @@
 #!/usr/bin/env python3
-"""Get an Auth0 access token for the MCP servers behind APIM, for curl/MCP Inspector tests.
+"""Get an Auth0 access token for ONE MCP server behind APIM, for curl/MCP Inspector tests.
 
 OAuth 2.1 authorization code + PKCE, run as the *pre-registered* public client (no secret):
 opens the browser at Auth0, catches the redirect on http://localhost:8765/callback, exchanges the code.
+Asks for the server's own resource (RFC 8707 `resource` = <gateway>/<server>/mcp), like a real MCP
+client: the token is valid on that server only.
 
 The token is written to a file (mode 600) and never printed. Only non-secret claims are shown.
 Stdlib only.
 
-    scripts/get-token.py                       # token -> .token (git-ignored)
-    TOKEN=$(cat .token)
+    scripts/get-token.py petstore-mcp          # token -> .token.petstore-mcp (git-ignored)
+    TOKEN=$(cat .token.petstore-mcp)
     curl -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \\
          -H 'accept: application/json, text/event-stream' \\
          https://<apim>.azure-api.net/petstore-mcp/mcp \\
          -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"getInventory","arguments":{}}}'
 
-Env overrides: AUTH0_DOMAIN, CLIENT_ID, AUDIENCE, CALLBACK_PORT, TOKEN_FILE.
-The token works on every MCP server except deepwiki-mcp (CIMD-only): it comes from the pre-registered client.
+Env overrides: AUTH0_DOMAIN, CLIENT_ID, GATEWAY, CALLBACK_PORT, TOKEN_FILE.
+The pre-registered client is granted petstore-mcp, learn-mcp and context7-mcp. Asking for deepwiki-mcp
+must fail at Auth0 (no grant: deepwiki is CIMD-only), which is itself a test.
 """
 import base64
 import hashlib
@@ -25,15 +28,18 @@ import os
 import secrets
 import sys
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 import webbrowser
 
 AUTH0_DOMAIN = os.environ.get("AUTH0_DOMAIN", "dev-felixti.us.auth0.com")
 CLIENT_ID = os.environ.get("CLIENT_ID", "RphpY0yuPH6tmjbUBxMXB415ibFHFobx")
-AUDIENCE = os.environ.get("AUDIENCE", "https://apim-mcppoc-ommuh4.azure-api.net/")
+GATEWAY = os.environ.get("GATEWAY", "https://apim-mcppoc-ommuh4.azure-api.net")
+SERVER = sys.argv[1] if len(sys.argv) > 1 else "petstore-mcp"
+RESOURCE = f"{GATEWAY}/{SERVER}/mcp"
 PORT = int(os.environ.get("CALLBACK_PORT", "8765"))
-TOKEN_FILE = os.environ.get("TOKEN_FILE", ".token")
+TOKEN_FILE = os.environ.get("TOKEN_FILE", f".token.{SERVER}")
 REDIRECT_URI = f"http://localhost:{PORT}/callback"
 
 
@@ -49,7 +55,7 @@ authorize_url = f"https://{AUTH0_DOMAIN}/authorize?" + urllib.parse.urlencode({
     "response_type": "code",
     "client_id": CLIENT_ID,
     "redirect_uri": REDIRECT_URI,
-    "audience": AUDIENCE,
+    "resource": RESOURCE,
     "scope": "openid mcp:tools",
     "code_challenge": challenge,
     "code_challenge_method": "S256",
@@ -74,6 +80,7 @@ class Callback(http.server.BaseHTTPRequestHandler):
 
 
 server = http.server.HTTPServer(("127.0.0.1", PORT), Callback)
+print(f"Resource: {RESOURCE}")
 print(f"Opening the browser for Auth0 login (if it doesn't open, visit):\n  {authorize_url}\n")
 webbrowser.open(authorize_url)
 server.timeout = 300
@@ -92,11 +99,17 @@ body = urllib.parse.urlencode({
     "code": result["code"],
     "code_verifier": verifier,
     "redirect_uri": REDIRECT_URI,
+    "resource": RESOURCE,
 }).encode()
 req = urllib.request.Request(f"https://{AUTH0_DOMAIN}/oauth/token", data=body,
                              headers={"content-type": "application/x-www-form-urlencoded"})
-with urllib.request.urlopen(req) as resp:
-    tokens = json.load(resp)
+try:
+    with urllib.request.urlopen(req) as resp:
+        tokens = json.load(resp)
+except urllib.error.HTTPError as e:
+    sys.exit(f"Token exchange failed: {e.code} {e.read().decode(errors='replace')[:300]}")
+if "." not in tokens.get("access_token", ""):
+    sys.exit("Auth0 returned no JWT for this resource (opaque token): check the API and its grants.")
 
 access_token = tokens["access_token"]
 fd = os.open(TOKEN_FILE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)

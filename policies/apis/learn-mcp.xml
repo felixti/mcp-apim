@@ -9,6 +9,7 @@
 <policies>
   <inbound>
     <base />
+    <include-fragment fragment-id="mcp-resource" />
     <!-- APIM rewrites resource_metadata for pass-through MCP APIs to /learn-mcp/.well-known/...:
          answer it here, before auth, or clients loop on 401. -->
     <choose>

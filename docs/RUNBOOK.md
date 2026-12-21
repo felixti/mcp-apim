@@ -1,17 +1,18 @@
 # Runbook: reproduce the APIM + MCP + Auth0 POC
 
-This runbook rebuilds the whole POC from an empty Azure subscription and a new Auth0 tenant. It takes about 1 h, most of it waiting for APIM to provision. The numbered docs (`00`–`05`) explain why each decision was made; this file covers only how to reproduce it.
+This runbook rebuilds the whole POC from an empty Azure subscription and a new Auth0 tenant. It takes about 1 h, most of it waiting for APIM to provision. The numbered docs (`00`–`06`) explain why each decision was made; this file covers only how to reproduce it.
 
 ## What you get
 
 ```
 MCP client (Claude Code / VS Code)
    │ 1. POST /<server>/mcp            → 401 WWW-Authenticate: Bearer resource_metadata=...
-   │ 2. GET  …/.well-known/oauth-protected-resource → { authorization_servers: [Auth0] }
-   │ 3. client_id via pre-registration | CIMD | DCR, login + PKCE at Auth0 → access token
+   │ 2. GET  …/.well-known/oauth-protected-resource/<server>/mcp → { resource: <gw>/<server>/mcp, authorization_servers: [Auth0] }
+   │ 3. client_id via pre-registration | CIMD | DCR, login + PKCE + resource=<gw>/<server>/mcp at Auth0
+   │    → access token for THAT server only (one Auth0 API per server, grant required)
    │ 4. POST /<server>/mcp  Bearer <jwt>
    ▼
-Azure API Management (Developer)  ── validate-jwt (iss, aud, scope mcp:tools) + client-type check (azp)
+Azure API Management (Developer)  ── validate-jwt (iss, aud = this server, scope mcp:tools) + client-type check (azp)
    ├─ /petstore-mcp/mcp   REST API (Swagger Petstore) exposed as MCP tools   any valid token
    │   (/petstore REST itself: 403, reachable only through the MCP server)
    ├─ /learn-mcp/mcp      Microsoft Learn MCP (pass-through)                  any valid token + 10 req/min/user
@@ -75,17 +76,16 @@ scripts/deploy.sh what-if
 
 ```bash
 mise exec -- auth0 login                 # interactive: "As a user", confirm the device code, pick the tenant
-AUDIENCE=$GATEWAY/ AUTH0_DOMAIN=<tenant>.us.auth0.com scripts/auth0-setup.sh
+GATEWAY=$GATEWAY AUTH0_DOMAIN=<tenant>.us.auth0.com scripts/auth0-setup.sh
 ```
 
-The script is idempotent. Its 6 steps:
+The script is idempotent. Its 5 steps (design: [06](06-per-server-audience.md)):
 
-1. Creates the API (resource server) with identifier = `$GATEWAY/`, **with a trailing slash**, and scope `mcp:tools`.
-2. Creates a default client grant for third-party clients (DCR/CIMD): user-delegated, `mcp:tools`.
-3. Sets the tenant `default_audience` = `$GATEWAY` and enables DCR in `strict` mode.
-4. Promotes `Username-Password-Authentication` to a domain-level connection, so third-party clients can log in.
-5. Enables CIMD (`client_id_metadata_document_supported`) and dynamic CIMD. If the plan doesn't allow dynamic CIMD, it prints a warning.
-6. Creates the public app `MCP pre-registered client` (native, PKCE, callback `http://localhost:8765/callback`) and prints its `client_id`.
+1. Tenant settings: `resource_parameter_profile: compatibility` (RFC 8707 `resource`), RFC 9207 `iss`, **no** `default_audience`, DCR `strict`, and CIMD plus dynamic CIMD. If the plan doesn't allow dynamic CIMD, the script prints a warning.
+2. Promotes `Username-Password-Authentication` to a domain-level connection, so third-party clients can log in.
+3. Creates the public app `MCP pre-registered client` (native, PKCE, callback `http://localhost:8765/callback`) and prints its `client_id`.
+4. Creates **one API per MCP server**: identifier `$GATEWAY/<server>/mcp`, scope `mcp:tools`, 15 min tokens, access policy `require_client_grant`. It then adds the grants from the matrix: third-party for petstore, learn and deepwiki; pre-registered for petstore, learn and context7.
+5. `--remove-legacy` deletes the old gateway-wide API `$GATEWAY/`, if there is one.
 
 Copy that `client_id` and the issuer into `infra/modules/mcp-auth.bicep` (`preregisteredClientId`, `auth0Issuer`).
 
@@ -107,7 +107,7 @@ What gets deployed, all from `infra/main.bicep`:
 | Module | Resources |
 |---|---|
 | `apim.bicep` | APIM Developer with a system-assigned identity, the global policy (`policies/global.xml`), and pinned TLS and portal settings |
-| `mcp-auth.bicep` | Named values (`auth0-issuer`, `mcp-audience`, `mcp-scope`, `mcp-preregistered-client-id`), the `/.well-known/oauth-protected-resource` API, and 5 policy fragments |
+| `mcp-auth.bicep` | Named values (`auth0-issuer`, `mcp-gateway-url`, `mcp-server-paths`, `mcp-scope`, `mcp-preregistered-client-id`), the `/.well-known/oauth-protected-resource/<server>/mcp` API, and 6 policy fragments |
 | `petstore.bicep` | REST API `petstore` (OpenAPI import) and MCP server `petstore-mcp` (5 read-only tools via `mcpTools`) |
 | `learn-mcp.bicep` | Backend and pass-through MCP server for Microsoft Learn |
 | `mcp-passthrough.bicep` ×2 | `deepwiki-mcp` and `context7-mcp` (backend, MCP API, policy) |
@@ -118,7 +118,7 @@ What gets deployed, all from `infra/main.bicep`:
 GATEWAY=$GATEWAY AUTH0_DOMAIN=<tenant>.us.auth0.com scripts/smoke-test.sh
 ```
 
-Every line should say `ok`. The script checks that direct REST access to `/petstore` returns 403. For each MCP server the script checks: 401 without a token, a `resource_metadata` challenge, 200 from the metadata URL in that challenge, and 401 with a bogus token. It also checks the root metadata and that Auth0 discovery advertises CIMD.
+Every line should say `ok`. The script checks that direct REST access to `/petstore` returns 403. For each MCP server the script checks: 401 without a token, a `resource_metadata` challenge, 200 from the metadata URL in that challenge, and 401 with a bogus token. It also checks that each metadata document's `resource` is the server's own URL (both URL forms), that the root and unknown servers return 404, and that Auth0 advertises CIMD and RFC 9207.
 
 ## 7. Connect a real MCP client (login)
 
@@ -138,20 +138,27 @@ Expected results:
 |---|---|---|
 | petstore, learn | any (pre-registered, CIMD or DCR) | tools work |
 | `/petstore/...` (REST, direct) | — | 403: Petstore is reachable only through MCP |
-| deepwiki | CIMD | tools work. A pre-registered or DCR token gets 403 `unauthorized_client`. |
-| context7 | `--client-id` | tools work. A CIMD or DCR token gets 403 `unauthorized_client`. |
+| deepwiki | CIMD | tools work. A DCR token gets 403 `unauthorized_client`. The pre-registered client is refused by Auth0 (no grant). |
+| context7 | `--client-id` | tools work. CIMD and DCR clients are refused by Auth0 (no grant). |
 | learn | any | the 11th call within 60 s gets 429 |
+| any token on another server | — | 401: each token is valid for one server only (`scripts/lateral-test.sh`) |
 
 ## 7b. Get a token without an MCP client (curl / MCP Inspector)
 
 ```bash
-scripts/get-token.py          # browser login as the pre-registered client -> .token (mode 600, git-ignored)
-curl -H "authorization: Bearer $(cat .token)" -H 'content-type: application/json' \
+scripts/get-token.py petstore-mcp   # browser login as the pre-registered client -> .token.petstore-mcp (mode 600, git-ignored)
+curl -H "authorization: Bearer $(cat .token.petstore-mcp)" -H 'content-type: application/json' \
      -H 'accept: application/json, text/event-stream' $GATEWAY/petstore-mcp/mcp \
      -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"getInventory","arguments":{}}}'
 ```
 
-This uses authorization code + PKCE with the pre-registered client, and the token is never printed. It works on every server except `deepwiki-mcp`, which is CIMD-only and returns 403. Tokens last 1 h.
+This uses authorization code + PKCE with the pre-registered client and `resource=<gw>/<server>/mcp`. The token is never printed. It is valid on that server only and lasts 15 min. `get-token.py deepwiki-mcp` is refused by Auth0, because the pre-registered client has no grant there.
+
+Lateral-movement check: run `get-token.py` for petstore-mcp, learn-mcp and context7-mcp, then:
+
+```bash
+scripts/lateral-test.sh     # every token: 200 on its own server, 401 on all others
+```
 
 ## 8. Change policies
 
@@ -172,6 +179,10 @@ To add a new remote MCP server, add a `mcp-passthrough.bicep` module in `infra/m
 | Pass-through MCP returns 404 (`Not Found`, `Profile 'mcp' not found`) once authenticated | APIM forwards to `<backend url>/mcp` | Set the backend to the **base** URL (`https://mcp.deepwiki.com`, not `.../mcp`) |
 | A policy blocking the source REST API also breaks the MCP tools built from it | MCP tool calls run the REST operation internally with the same `OriginalUrl` | Tell them apart by `context.Request.IpAddress == "127.0.0.1"` (internal loopback). Never use `X-Forwarded-For`, because it can be spoofed |
 | Auth0 shows "Oops!, something went wrong" at login; the Auth0 logs say `Service not found: https://<gateway>/` | The MCP client canonicalizes the PRM `resource` to `https://host/` (with a trailing slash) and sends it as `resource=`. The API identifier had no slash. | The API identifier, `mcp-audience` and PRM `resource` all use the trailing slash. Auth0 identifiers can't be edited, so create a new API and delete the old one. |
+| Metadata `resource` is `https://host//learn-mcp/mcp` | `context.Api.Path` starts with `/` | `context.Api.Path.Trim('/')` in `mcp-resource` and `mcp-auth-challenge` |
+| Deploy fails: `The 'server' start tag ... does not match the end tag of 'set-body'` | `<server>` inside a JSON body is parsed as XML | Write `{server}` |
+| `get-token.py deepwiki-mcp`: `Client ... is not authorized to access resource server` | By design: API access policy `require_client_grant`, and the pre-registered client has no grant on deepwiki | — |
+| After moving to per-server audiences, Claude Code returns 401 | The cached token has the old `aud=<gateway>/` | `/mcp` → server → Clear authentication → Authenticate |
 | `auth0-setup.sh` says the grant "exists" for a new API | Auth0's `client-grants?audience=` filter ignores a trailing slash | The script compares the audience exactly in Python |
 | A pass-through MCP returns `resource_metadata=<gateway>/<path>/.well-known/...`, and that URL returns 401 (the client loops) | APIM rewrites the challenge for pass-through MCP APIs | Each pass-through policy answers `*.well-known/oauth-protected-resource` with the `mcp-protected-resource-metadata` fragment **before** `validate-jwt` |
 | Bicep warning BCP037 on `mcpTools`, `backendId`, `mcpProperties` | Bicep types don't model MCP APIs yet | Expected. The shape comes from `Azure-Samples/AI-Gateway` (MIT), API version `2024-06-01-preview` |

@@ -5,6 +5,7 @@
 <policies>
   <inbound>
     <base />
+    <include-fragment fragment-id="mcp-resource" />
     <include-fragment fragment-id="mcp-validate-jwt" />
   </inbound>
   <backend>

@@ -1,8 +1,11 @@
 // MCP authorization with Auth0 as the authorization server; APIM is the resource server.
-//   - Named values used by MCP server policies (validate-jwt).
-//   - Protected Resource Metadata (RFC 9728) served by APIM at /.well-known/oauth-protected-resource.
+// One OAuth protected resource PER MCP server (no lateral token reuse):
+//   resource = audience = Auth0 API identifier = <gateway>/<server path>/mcp
+//   - Named values used by MCP server policies (validate-jwt, metadata, challenge).
+//   - Protected Resource Metadata (RFC 9728, path-inserted form) at
+//     /.well-known/oauth-protected-resource/<server path>/mcp, for allow-listed servers only.
 // The MCP server policies return 401 + WWW-Authenticate: Bearer resource_metadata="<PRM url>",
-// so MCP clients discover Auth0, register via DCR and come back with a JWT.
+// so MCP clients discover Auth0 and come back with a JWT for THAT server (RFC 8707 resource).
 
 param apimName string
 
@@ -12,6 +15,9 @@ param auth0Issuer string = 'https://dev-felixti.us.auth0.com/'
 @description('Scope required on access tokens.')
 param mcpScope string = 'mcp:tools'
 
+@description('API paths of the MCP servers behind this gateway (each one is its own protected resource).')
+param mcpServerPaths array
+
 @description('Auth0 pre-registered public client (PKCE, no secret). Public identifier, not a secret.')
 param preregisteredClientId string = 'RphpY0yuPH6tmjbUBxMXB415ibFHFobx'
 
@@ -19,10 +25,10 @@ resource apim 'Microsoft.ApiManagement/service@2024-05-01' existing = {
   name: apimName
 }
 
-// One audience for every MCP server = gateway root WITH trailing slash (= Auth0 API identifier).
-// MCP clients canonicalize the PRM "resource" URL, and an origin-only URL always serializes
-// with "/" (https://host/). Without the slash Auth0 fails with "Service not found".
-var audience = '${apim.properties.gatewayUrl}/'
+// Per-server audience is built in policy (fragment mcp-resource) as
+// '{{mcp-gateway-url}}/' + context.Api.Path + '/mcp'. No trailing slash: the URL has a path,
+// so clients don't canonicalize it (that only happens for origin-only URLs).
+var gatewayUrl = apim.properties.gatewayUrl
 
 resource nvIssuer 'Microsoft.ApiManagement/service/namedValues@2024-05-01' = {
   parent: apim
@@ -34,12 +40,23 @@ resource nvIssuer 'Microsoft.ApiManagement/service/namedValues@2024-05-01' = {
   }
 }
 
-resource nvAudience 'Microsoft.ApiManagement/service/namedValues@2024-05-01' = {
+resource nvGateway 'Microsoft.ApiManagement/service/namedValues@2024-05-01' = {
   parent: apim
-  name: 'mcp-audience'
+  name: 'mcp-gateway-url'
   properties: {
-    displayName: 'mcp-audience'
-    value: audience
+    displayName: 'mcp-gateway-url'
+    value: gatewayUrl
+    secret: false
+  }
+}
+
+// Allow-list for the root PRM API (comma-separated API paths).
+resource nvServers 'Microsoft.ApiManagement/service/namedValues@2024-05-01' = {
+  parent: apim
+  name: 'mcp-server-paths'
+  properties: {
+    displayName: 'mcp-server-paths'
+    value: join(mcpServerPaths, ',')
     secret: false
   }
 }
@@ -76,7 +93,8 @@ resource prm 'Microsoft.ApiManagement/service/apis@2024-05-01' = {
   }
 }
 
-// Root document plus the RFC 9728 path-suffixed form (/.well-known/oauth-protected-resource/<server path>).
+// RFC 9728 path-inserted form (/.well-known/oauth-protected-resource/<server path>/mcp).
+// The bare root operation stays so it answers 404 (JSON) instead of APIM's generic error.
 resource prmGet 'Microsoft.ApiManagement/service/apis/operations@2024-05-01' = {
   parent: prm
   name: 'get-metadata'
@@ -104,30 +122,41 @@ resource prmPolicy 'Microsoft.ApiManagement/service/apis/policies@2024-05-01' = 
     format: 'rawxml'
     value: loadTextContent('../../policies/apis/oauth-protected-resource.xml')
   }
-  dependsOn: [ fragPrm ]
+  dependsOn: [ fragPrm, nvGateway, nvServers ]
 }
 
 // --- Shared policy fragments used by every MCP server policy ---
+resource fragResource 'Microsoft.ApiManagement/service/policyFragments@2024-05-01' = {
+  parent: apim
+  name: 'mcp-resource'
+  properties: {
+    description: 'Sets mcpResource = this MCP server canonical URI (= its Auth0 audience), from the API path'
+    format: 'rawxml'
+    value: loadTextContent('../../policies/fragments/mcp-resource.xml')
+  }
+  dependsOn: [ nvGateway ]
+}
+
 resource fragPrm 'Microsoft.ApiManagement/service/policyFragments@2024-05-01' = {
   parent: apim
   name: 'mcp-protected-resource-metadata'
   properties: {
-    description: 'RFC 9728 Protected Resource Metadata response (Auth0 as authorization server)'
+    description: 'RFC 9728 Protected Resource Metadata for one MCP server (resource = mcpResource)'
     format: 'rawxml'
     value: loadTextContent('../../policies/fragments/mcp-protected-resource-metadata.xml')
   }
-  dependsOn: [ nvIssuer, nvAudience, nvScope ]
+  dependsOn: [ nvIssuer, nvScope ]
 }
 
 resource fragValidate 'Microsoft.ApiManagement/service/policyFragments@2024-05-01' = {
   parent: apim
   name: 'mcp-validate-jwt'
   properties: {
-    description: 'Validate Auth0 access token for MCP servers (inbound)'
+    description: 'Validate Auth0 access token for this MCP server only (audience = mcpResource)'
     format: 'rawxml'
     value: loadTextContent('../../policies/fragments/mcp-validate-jwt.xml')
   }
-  dependsOn: [ nvIssuer, nvAudience, nvScope ]
+  dependsOn: [ nvIssuer, nvScope ]
 }
 
 resource fragChallenge 'Microsoft.ApiManagement/service/policyFragments@2024-05-01' = {
@@ -138,7 +167,7 @@ resource fragChallenge 'Microsoft.ApiManagement/service/policyFragments@2024-05-
     format: 'rawxml'
     value: loadTextContent('../../policies/fragments/mcp-auth-challenge.xml')
   }
-  dependsOn: [ nvAudience ]
+  dependsOn: [ nvGateway, nvScope ]
 }
 
 // Client-type restrictions (checked on the "azp" claim after mcp-validate-jwt).
@@ -163,5 +192,6 @@ resource fragRequirePrereg 'Microsoft.ApiManagement/service/policyFragments@2024
   dependsOn: [ nvPrereg ]
 }
 
-output namedValues array = [ nvIssuer.name, nvAudience.name, nvScope.name, nvPrereg.name ]
-output metadataUrl string = '${audience}.well-known/oauth-protected-resource'
+output namedValues array = [ nvIssuer.name, nvGateway.name, nvServers.name, nvScope.name, nvPrereg.name ]
+output protectedResources array = [for p in mcpServerPaths: '${gatewayUrl}/${p}/mcp']
+output metadataUrls array = [for p in mcpServerPaths: '${gatewayUrl}/.well-known/oauth-protected-resource/${p}/mcp']

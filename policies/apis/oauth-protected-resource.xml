@@ -1,10 +1,31 @@
 <!--
-  Protected Resource Metadata (RFC 9728) for every MCP server behind this APIM.
-  Body lives in the shared fragment mcp-protected-resource-metadata.
+  RFC 9728 Protected Resource Metadata, path-inserted form (§3.1):
+      GET /.well-known/oauth-protected-resource/<server>/mcp  ->  metadata with resource = <gw>/<server>/mcp
+  Only servers in the allow-list (named value mcp-server-paths) are answered; anything else, including
+  the bare root, is 404: there is no gateway-wide resource any more (one audience per MCP server).
 -->
 <policies>
   <inbound>
     <base />
+    <set-variable name="mcpServer" value="@{
+      var prefix = "/.well-known/oauth-protected-resource/";
+      var path = context.Request.OriginalUrl.Path.TrimEnd('/');
+      if (!path.StartsWith(prefix) || !path.EndsWith("/mcp")) { return ""; }
+      var server = path.Substring(prefix.Length, path.Length - prefix.Length - 4);
+      return Array.IndexOf("{{mcp-server-paths}}".Split(','), server) >= 0 ? server : "";
+    }" />
+    <choose>
+      <when condition="@((string)context.Variables["mcpServer"] == "")">
+        <return-response>
+          <set-status code="404" reason="Not Found" />
+          <set-header name="Content-Type" exists-action="override">
+            <value>application/json</value>
+          </set-header>
+          <set-body>{"error":"not_found","error_description":"Unknown protected resource. Use /.well-known/oauth-protected-resource/{server}/mcp."}</set-body>
+        </return-response>
+      </when>
+    </choose>
+    <set-variable name="mcpResource" value="@("{{mcp-gateway-url}}/" + (string)context.Variables["mcpServer"] + "/mcp")" />
     <include-fragment fragment-id="mcp-protected-resource-metadata" />
   </inbound>
   <backend>
