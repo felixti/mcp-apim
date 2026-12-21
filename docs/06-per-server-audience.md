@@ -51,6 +51,19 @@ Grant matrix (`scripts/auth0-setup.sh`):
 
 Gotcha: a JSON error body containing `<server>` is parsed as an XML tag, and the deployment fails with `The 'server' start tag ... does not match the end tag of 'set-body'`. Write `{server}` instead.
 
+### Where `mcpResource` is set and read
+
+| Where | What |
+|---|---|
+| `policies/fragments/mcp-resource.xml` | **Sets it** for every MCP server: `"{{mcp-gateway-url}}/" + context.Api.Path.Trim('/') + "/mcp"` |
+| `policies/apis/{petstore,learn,deepwiki,context7}-mcp.xml` | Include `mcp-resource` as the **first** inbound step |
+| `policies/apis/oauth-protected-resource.xml` | **Sets it itself** (its own path is `.well-known/...`): from the URL suffix, only for servers in `{{mcp-server-paths}}` |
+| `policies/fragments/mcp-validate-jwt.xml` | **Reads it** as the expected token audience |
+| `policies/fragments/mcp-protected-resource-metadata.xml` | **Reads it** as the metadata `resource` |
+| `infra/modules/mcp-auth.bicep` | Creates the named values `mcp-gateway-url` and `mcp-server-paths` that feed it |
+
+The value comes from APIM configuration (the gateway URL and the API path), never from the request. So a client can't choose which audience is checked.
+
 ## Auth0 implementation
 
 `scripts/auth0-setup.sh` is idempotent. If an API already exists, the script re-applies its settings (PATCH).
