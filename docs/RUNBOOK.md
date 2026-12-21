@@ -182,6 +182,7 @@ To add a new remote MCP server, add a `mcp-passthrough.bicep` module in `infra/m
 | Metadata `resource` is `https://host//learn-mcp/mcp` | `context.Api.Path` starts with `/` | `context.Api.Path.Trim('/')` in `mcp-resource` and `mcp-auth-challenge` |
 | Deploy fails: `The 'server' start tag ... does not match the end tag of 'set-body'` | `<server>` inside a JSON body is parsed as XML | Write `{server}` |
 | `get-token.py deepwiki-mcp`: `Client ... is not authorized to access resource server` | By design: API access policy `require_client_grant`, and the pre-registered client has no grant on deepwiki | — |
+| `auth0 api delete` prints `this is a destructive command; re-run with --force` and deletes nothing | The Auth0 CLI asks for confirmation, and `--no-input` turns that into an error | `auth0 api delete ... --force` (the script does this) |
 | After moving to per-server audiences, Claude Code returns 401 | The cached token has the old `aud=<gateway>/` | `/mcp` → server → Clear authentication → Authenticate |
 | `auth0-setup.sh` says the grant "exists" for a new API | Auth0's `client-grants?audience=` filter ignores a trailing slash | The script compares the audience exactly in Python |
 | A pass-through MCP returns `resource_metadata=<gateway>/<path>/.well-known/...`, and that URL returns 401 (the client loops) | APIM rewrites the challenge for pass-through MCP APIs | Each pass-through policy answers `*.well-known/oauth-protected-resource` with the `mcp-protected-resource-metadata` fragment **before** `validate-jwt` |

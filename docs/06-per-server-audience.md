@@ -88,6 +88,8 @@ petstore-mcp              200 ok        401 ok        401 ok        401 ok
 RESULT: ok, no lateral reuse
 ```
 
+Legacy cleanup (2026-12-21): `auth0-setup.sh --remove-legacy` deleted the gateway-wide API `<gateway>/` and its grant. Only the four per-server APIs remain.
+
 ## Not done (possible next steps)
 
 - **Sender-constrained tokens (DPoP, RFC 9449):** these would make a stolen token useless without the client's key. MCP clients don't support DPoP yet, and Auth0 offers it only on some plans.

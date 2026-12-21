@@ -131,9 +131,11 @@ if [[ -z "$legacy_id" ]]; then
   echo "    not present"
 elif [[ "$REMOVE_LEGACY" == yes ]]; then
   for g in $(grants_json | jq_py "print(' '.join(g['id'] for g in d if g.get('audience')=='$LEGACY'))"); do
-    a0 api delete "client-grants/$g" >/dev/null && echo "    grant $g deleted"
+    a0 api delete "client-grants/$g" --force >/dev/null
+    echo "    grant $g deleted"
   done
-  a0 api delete "resource-servers/$legacy_id" >/dev/null && echo "    api deleted"
+  a0 api delete "resource-servers/$legacy_id" --force >/dev/null
+  echo "    api deleted"
 else
   echo "    still present: re-run with --remove-legacy once APIM is on per-server audiences"
 fi
