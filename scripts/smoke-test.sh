@@ -8,7 +8,7 @@ set -uo pipefail
 
 GATEWAY="${GATEWAY:-https://apim-mcppoc-ommuh4.azure-api.net}"
 AUTH0_DOMAIN="${AUTH0_DOMAIN:-dev-felixti.us.auth0.com}"
-SERVERS=(${SERVERS:-petstore-mcp learn-mcp deepwiki-mcp context7-mcp})
+SERVERS=(${SERVERS:-petstore-mcp learn-mcp deepwiki-mcp context7-mcp cloudflare-docs-mcp})
 
 INIT='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"smoke","version":"0"}}}'
 fail=0

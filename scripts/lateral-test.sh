@@ -8,19 +8,21 @@
 set -uo pipefail
 
 GATEWAY="${GATEWAY:-https://apim-mcppoc-ommuh4.azure-api.net}"
-SERVERS=(${SERVERS:-petstore-mcp learn-mcp deepwiki-mcp context7-mcp})
+SERVERS=(${SERVERS:-petstore-mcp learn-mcp deepwiki-mcp context7-mcp cloudflare-docs-mcp})
 INIT='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"lateral","version":"0"}}}'
 
 claim() { python3 -I -c 'import base64,json,sys
 p=open(sys.argv[1]).read().strip().split(".")[1]; c=json.loads(base64.urlsafe_b64decode(p+"="*(-len(p)%4)))
-v=c.get(sys.argv[2],""); v=[v] if isinstance(v,str) else v
+v=c.get(sys.argv[2],""); v=[str(v)] if isinstance(v,(str,int,float)) else v
 print(next((x for x in v if x.endswith("/mcp")), v[0] if v else ""))' "$1" "$2"; }  # aud may be a list (+ /userinfo)
 
 files=( .token.* "$@" )
 fail=0; n=0
-printf '%-26s' "token (aud) \\ server"; printf '%-14s' "${SERVERS[@]}"; echo
+printf '%-26s' "token (aud) \\ server"; printf '%-21s' "${SERVERS[@]}"; echo
 for f in "${files[@]}"; do
   [[ -f "$f" ]] || continue
+  exp="$(claim "$f" exp 2>/dev/null || echo 0)"
+  if (( ${exp%.*} <= $(date +%s) )); then printf '%-26s(expired, skipped: re-run get-token.py)\n' "${f#.token.}"; continue; fi
   aud="$(claim "$f" aud)"; azp="$(claim "$f" azp)"
   own="$(sed -E 's#.*/([^/]+)/mcp$#\1#' <<<"$aud")"
   printf '%-26s' "$own"
@@ -30,7 +32,7 @@ for f in "${files[@]}"; do
     if [[ "$s" == "$own" ]]; then mark="$([[ $code == 200 || $code == 403 ]] && echo ok || echo FAIL)"
     else mark="$([[ $code == 401 ]] && echo ok || echo LEAK)"; fi
     [[ "$mark" == ok ]] || fail=1
-    printf '%-14s' "$code $mark"; n=$((n+1))
+    printf '%-21s' "$code $mark"; n=$((n+1))
   done
   printf '  (azp=%s)\n' "$([[ "$azp" == https://* ]] && echo "$azp" || echo "${azp:0:6}…")"
 done

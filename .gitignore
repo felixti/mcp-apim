@@ -7,3 +7,6 @@ infra/**/*.json
 # Access tokens from scripts/get-token.py
 .token
 .token.*
+
+# DCR client registered by scripts/dcr-get-token.py (public client_id, not a secret)
+.dcr-client.json

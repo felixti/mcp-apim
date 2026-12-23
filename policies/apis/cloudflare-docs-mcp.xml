@@ -1,0 +1,29 @@
+<!--
+  cloudflare-docs-mcp: Cloudflare docs public MCP server behind APIM. Client registration: DCR only.
+  Order: metadata (before auth) -> JWT -> DCR client check.
+  Never touch context.Response.Body (breaks MCP streaming).
+-->
+<policies>
+  <inbound>
+    <base />
+    <include-fragment fragment-id="mcp-resource" />
+    <!-- APIM rewrites resource_metadata for pass-through MCP APIs to /<path>/.well-known/... -->
+    <choose>
+      <when condition="@(context.Request.Url.Path.Contains(".well-known/oauth-protected-resource"))">
+        <include-fragment fragment-id="mcp-protected-resource-metadata" />
+      </when>
+    </choose>
+    <include-fragment fragment-id="mcp-validate-jwt" />
+    <include-fragment fragment-id="mcp-require-dcr-client" />
+  </inbound>
+  <backend>
+    <base />
+  </backend>
+  <outbound>
+    <base />
+  </outbound>
+  <on-error>
+    <base />
+    <include-fragment fragment-id="mcp-auth-challenge" />
+  </on-error>
+</policies>

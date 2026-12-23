@@ -181,6 +181,16 @@ resource fragRequireCimd 'Microsoft.ApiManagement/service/policyFragments@2024-0
   }
 }
 
+resource fragRequireDcr 'Microsoft.ApiManagement/service/policyFragments@2024-05-01' = {
+  parent: apim
+  name: 'mcp-require-dcr-client'
+  properties: {
+    description: 'Allow only DCR clients (azp starts with tpc_); 403 otherwise'
+    format: 'rawxml'
+    value: loadTextContent('../../policies/fragments/mcp-require-dcr-client.xml')
+  }
+}
+
 resource fragRequirePrereg 'Microsoft.ApiManagement/service/policyFragments@2024-05-01' = {
   parent: apim
   name: 'mcp-require-preregistered-client'

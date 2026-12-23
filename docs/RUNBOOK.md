@@ -1,6 +1,6 @@
 # Runbook: reproduce the APIM + MCP + Auth0 POC
 
-This runbook rebuilds the whole POC from an empty Azure subscription and a new Auth0 tenant. It takes about 1 h, most of it waiting for APIM to provision. The numbered docs (`00`–`06`) explain why each decision was made; this file covers only how to reproduce it.
+This runbook rebuilds the whole POC from an empty Azure subscription and a new Auth0 tenant. It takes about 1 h, most of it waiting for APIM to provision. The numbered docs (`00`–`07`) explain why each decision was made; this file covers only how to reproduce it.
 
 ## What you get
 
@@ -17,7 +17,8 @@ Azure API Management (Developer)  ── validate-jwt (iss, aud = this server, s
    │   (/petstore REST itself: 403, reachable only through the MCP server)
    ├─ /learn-mcp/mcp      Microsoft Learn MCP (pass-through)                  any valid token + 10 req/min/user
    ├─ /deepwiki-mcp/mcp   DeepWiki MCP (pass-through)                        CIMD clients only
-   └─ /context7-mcp/mcp   Context7 MCP (pass-through)                        pre-registered client only
+   ├─ /context7-mcp/mcp   Context7 MCP (pass-through)                        pre-registered client only
+   └─ /cloudflare-docs-mcp/mcp  Cloudflare docs MCP (pass-through)           DCR clients only
 ```
 
 ## 0. Prerequisites
@@ -84,7 +85,7 @@ The script is idempotent. Its 5 steps (design: [06](06-per-server-audience.md)):
 1. Tenant settings: `resource_parameter_profile: compatibility` (RFC 8707 `resource`), RFC 9207 `iss`, **no** `default_audience`, DCR `strict`, and CIMD plus dynamic CIMD. If the plan doesn't allow dynamic CIMD, the script prints a warning.
 2. Promotes `Username-Password-Authentication` to a domain-level connection, so third-party clients can log in.
 3. Creates the public app `MCP pre-registered client` (native, PKCE, callback `http://localhost:8765/callback`) and prints its `client_id`.
-4. Creates **one API per MCP server**: identifier `$GATEWAY/<server>/mcp`, scope `mcp:tools`, 15 min tokens, access policy `require_client_grant`. It then adds the grants from the matrix: third-party for petstore, learn and deepwiki; pre-registered for petstore, learn and context7.
+4. Creates **one API per MCP server**: identifier `$GATEWAY/<server>/mcp`, scope `mcp:tools`, 15 min tokens, access policy `require_client_grant`. It then adds the grants from the matrix: third-party for petstore, learn, deepwiki and cloudflare-docs; pre-registered for petstore, learn and context7.
 5. `--remove-legacy` deletes the old gateway-wide API `$GATEWAY/`, if there is one.
 
 Copy that `client_id` and the issuer into `infra/modules/mcp-auth.bicep` (`preregisteredClientId`, `auth0Issuer`).
@@ -110,7 +111,7 @@ What gets deployed, all from `infra/main.bicep`:
 | `mcp-auth.bicep` | Named values (`auth0-issuer`, `mcp-gateway-url`, `mcp-server-paths`, `mcp-scope`, `mcp-preregistered-client-id`), the `/.well-known/oauth-protected-resource/<server>/mcp` API, and 6 policy fragments |
 | `petstore.bicep` | REST API `petstore` (OpenAPI import) and MCP server `petstore-mcp` (5 read-only tools via `mcpTools`) |
 | `learn-mcp.bicep` | Backend and pass-through MCP server for Microsoft Learn |
-| `mcp-passthrough.bicep` ×2 | `deepwiki-mcp` and `context7-mcp` (backend, MCP API, policy) |
+| `mcp-passthrough.bicep` ×3 | `deepwiki-mcp`, `context7-mcp` and `cloudflare-docs-mcp` (backend, MCP API, policy) |
 
 ## 6. Smoke test (no login)
 
@@ -140,6 +141,7 @@ Expected results:
 | `/petstore/...` (REST, direct) | — | 403: Petstore is reachable only through MCP |
 | deepwiki | CIMD | tools work. A DCR token gets 403 `unauthorized_client`. The pre-registered client is refused by Auth0 (no grant). |
 | context7 | `--client-id` | tools work. CIMD and DCR clients are refused by Auth0 (no grant). |
+| cloudflare-docs | DCR (`scripts/dcr-get-token.py`; Claude Code uses CIMD here) | tools work. A CIMD token gets 403. The pre-registered client is refused by Auth0. |
 | learn | any | the 11th call within 60 s gets 429 |
 | any token on another server | — | 401: each token is valid for one server only (`scripts/lateral-test.sh`) |
 
@@ -154,7 +156,9 @@ curl -H "authorization: Bearer $(cat .token.petstore-mcp)" -H 'content-type: app
 
 This uses authorization code + PKCE with the pre-registered client and `resource=<gw>/<server>/mcp`. The token is never printed. It is valid on that server only and lasts 15 min. `get-token.py deepwiki-mcp` is refused by Auth0, because the pre-registered client has no grant there.
 
-Lateral-movement check: run `get-token.py` for petstore-mcp, learn-mcp and context7-mcp, then:
+DCR example ([07](07-dcr-client.md)): `scripts/dcr-get-token.py [server]` registers a client at `/oidc/register` (RFC 7591), saves its `tpc_` id to `.dcr-client.json` and logs in as it. The default server is `cloudflare-docs-mcp`.
+
+Lateral-movement check: run `get-token.py` for petstore-mcp, learn-mcp and context7-mcp, and `dcr-get-token.py`, then:
 
 ```bash
 scripts/lateral-test.sh     # every token: 200 on its own server, 401 on all others

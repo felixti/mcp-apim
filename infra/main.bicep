@@ -23,7 +23,7 @@ param tags object = {
 }
 
 @description('API paths of every MCP server; each is its own OAuth protected resource / Auth0 API.')
-var mcpServerPaths = [ 'petstore-mcp', 'learn-mcp', 'deepwiki-mcp', 'context7-mcp' ]
+var mcpServerPaths = [ 'petstore-mcp', 'learn-mcp', 'deepwiki-mcp', 'context7-mcp', 'cloudflare-docs-mcp' ]
 
 resource rg 'Microsoft.Resources/resourceGroups@2024-03-01' = {
   name: resourceGroupName
@@ -75,6 +75,7 @@ module learnMcp 'modules/learn-mcp.bicep' = {
 // Scenario 3: public MCP servers, each restricted to one client registration method.
 //   DeepWiki  -> CIMD clients only (Client ID Metadata Document).
 //   Context7  -> pre-registered Auth0 client only (client id).
+//   Cloudflare docs -> DCR clients only (Dynamic Client Registration).
 module deepwikiMcp 'modules/mcp-passthrough.bicep' = {
   scope: rg
   name: 'deepwiki-mcp'
@@ -103,9 +104,24 @@ module context7Mcp 'modules/mcp-passthrough.bicep' = {
   dependsOn: [ mcpAuth ]
 }
 
+module cloudflareDocsMcp 'modules/mcp-passthrough.bicep' = {
+  scope: rg
+  name: 'cloudflare-docs-mcp'
+  params: {
+    apimName: apim.outputs.name
+    name: 'cloudflare-docs-mcp'
+    displayName: 'Cloudflare Docs MCP (DCR)'
+    apiDescription: 'Cloudflare documentation public MCP server; Auth0 token from a DCR client required'
+    mcpServerUrl: 'https://docs.mcp.cloudflare.com'
+    policyXml: loadTextContent('../policies/apis/cloudflare-docs-mcp.xml')
+  }
+  dependsOn: [ mcpAuth ]
+}
+
 output resourceGroupName string = rg.name
 output deepwikiMcpEndpoint string = deepwikiMcp.outputs.mcpEndpoint
 output context7McpEndpoint string = context7Mcp.outputs.mcpEndpoint
+output cloudflareDocsMcpEndpoint string = cloudflareDocsMcp.outputs.mcpEndpoint
 output learnMcpEndpoint string = learnMcp.outputs.mcpEndpoint
 output petstoreMcpEndpoint string = petstore.outputs.mcpEndpoint
 output protectedResources array = mcpAuth.outputs.protectedResources

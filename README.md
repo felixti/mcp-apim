@@ -1,6 +1,6 @@
 # mcp-apim
 
-POC: Azure API Management (Developer tier) as an MCP gateway, with Auth0 as the IdP. It tests two scenarios:
+POC: Azure API Management (Developer tier) as an MCP gateway, with Auth0 as the IdP. It tests these scenarios:
 
 | # | Scenario | MCP endpoint |
 |---|---|---|
@@ -8,10 +8,11 @@ POC: Azure API Management (Developer tier) as an MCP gateway, with Auth0 as the 
 | 2 | Existing MCP server (Microsoft Learn) governed through APIM | `https://apim-mcppoc-ommuh4.azure-api.net/learn-mcp/mcp` |
 | 3a | Public MCP server (DeepWiki), **CIMD clients only** | `https://apim-mcppoc-ommuh4.azure-api.net/deepwiki-mcp/mcp` |
 | 3b | Public MCP server (Context7), **pre-registered client id only** | `https://apim-mcppoc-ommuh4.azure-api.net/context7-mcp/mcp` |
+| 3c | Public MCP server (Cloudflare docs), **DCR clients only** | `https://apim-mcppoc-ommuh4.azure-api.net/cloudflare-docs-mcp/mcp` |
 
-Every server is its own OAuth protected resource. The resource is `<gateway>/<server>/mcp`, and each server has its own Auth0 API. A token is valid for one server only: there is no lateral reuse ([docs/06](docs/06-per-server-audience.md)). Every server requires an Auth0 access token with scope `mcp:tools`. MCP clients discover Auth0 through `/.well-known/oauth-protected-resource/<server>/mcp` (RFC 9728), get a `client_id` through pre-registration, CIMD or DCR (see [docs/05](docs/05-cimd-and-preregistered-client.md)), and log in.
+Every server is its own OAuth protected resource. The resource is `<gateway>/<server>/mcp`, and each server has its own Auth0 API. A token is valid for one server only: there is no lateral reuse ([docs/06](docs/06-per-server-audience.md)). Every server requires an Auth0 access token with scope `mcp:tools`. MCP clients discover Auth0 through `/.well-known/oauth-protected-resource/<server>/mcp` (RFC 9728), get a `client_id` through pre-registration, CIMD or DCR (see [docs/05](docs/05-cimd-and-preregistered-client.md) and [docs/07](docs/07-dcr-client.md), which compares the three methods), and log in.
 
-**To reproduce the POC from scratch, follow [docs/RUNBOOK.md](docs/RUNBOOK.md).** The individual steps and the reasoning behind them are in [`docs/`](docs/), from `00-discovery` to `05-cimd-and-preregistered-client`.
+**To reproduce the POC from scratch, follow [docs/RUNBOOK.md](docs/RUNBOOK.md).** The individual steps and the reasoning behind them are in [`docs/`](docs/), from `00-discovery` to `07-dcr-client`.
 
 The APIM instance is temporary and gets deleted once the POC validates.
 
@@ -21,7 +22,7 @@ The APIM instance is temporary and gets deleted once the POC validates.
 infra/          Bicep (subscription scope) — RG + APIM
   modules/      apim, mcp-auth, petstore, learn-mcp, mcp-passthrough (generic remote MCP)
 policies/       APIM policies as XML, loaded by Bicep (one file per scope)
-scripts/        deploy.sh (what-if | apply), auth0-setup.sh, smoke-test.sh, get-token.py, lateral-test.sh, destroy.sh
+scripts/        deploy.sh (what-if | apply), auth0-setup.sh, smoke-test.sh, get-token.py, dcr-get-token.py, lateral-test.sh, destroy.sh
 docs/           One numbered file per step (NN-*.md)
 ```
 
@@ -42,6 +43,7 @@ docs/           One numbered file per step (NN-*.md)
   - `mcp-validate-jwt`: Auth0 JWT validation (audience = `mcpResource`), used in inbound.
   - `mcp-auth-challenge`: 401 + `WWW-Authenticate resource_metadata`, used in on-error.
   - `mcp-require-cimd-client`: 403 unless the token's `azp` is a CIMD URL.
+  - `mcp-require-dcr-client`: 403 unless `azp` is a DCR client id (`tpc_…`).
   - `mcp-require-preregistered-client`: 403 unless `azp` equals the pre-registered client id.
   - `mcp-protected-resource-metadata`: RFC 9728 metadata (`resource` = `mcpResource`), used by `/.well-known/oauth-protected-resource/<server>/mcp` and before auth in pass-through MCP servers.
 - MCP caveat: never read `context.Response.Body` in policies that cover MCP servers, because it breaks streaming.

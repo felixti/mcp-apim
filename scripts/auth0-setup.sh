@@ -22,6 +22,7 @@
 #   learn-mcp      yes                      yes
 #   deepwiki-mcp   yes  (APIM: CIMD only)   no
 #   context7-mcp   no                       yes
+#   cloudflare-docs-mcp yes (APIM: DCR only) no
 set -euo pipefail
 
 GATEWAY="${GATEWAY:-https://apim-mcppoc-ommuh4.azure-api.net}"
@@ -36,6 +37,7 @@ MATRIX=(
   "learn-mcp:yes:yes"
   "deepwiki-mcp:yes:no"
   "context7-mcp:no:yes"
+  "cloudflare-docs-mcp:yes:no"
 )
 REMOVE_LEGACY=no
 [[ "${1:-}" == "--remove-legacy" ]] && REMOVE_LEGACY=yes

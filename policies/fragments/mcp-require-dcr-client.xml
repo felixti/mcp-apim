@@ -1,0 +1,21 @@
+<!--
+  Fragment: mcp-require-dcr-client (inbound, after mcp-validate-jwt).
+  Accept only clients registered via Dynamic Client Registration (RFC 7591, POST /oidc/register).
+  Auth0 gives DCR clients a "tpc_" client_id, carried in the "azp" claim. CIMD clients have an
+  https URL there and the pre-registered client a plain Auth0 id, so both are rejected with 403.
+  Auth0 can't tell DCR and CIMD apart at grant level (both are third-party clients), so this check
+  is the only place that enforces "DCR only".
+-->
+<fragment>
+  <choose>
+    <when condition="@(!((Jwt)context.Variables["jwt"]).Claims.GetValueOrDefault("azp", "").StartsWith("tpc_"))">
+      <return-response>
+        <set-status code="403" reason="Forbidden" />
+        <set-header name="Content-Type" exists-action="override">
+          <value>application/json</value>
+        </set-header>
+        <set-body>{"error":"unauthorized_client","error_description":"This MCP server only accepts clients registered via Dynamic Client Registration (DCR)."}</set-body>
+      </return-response>
+    </when>
+  </choose>
+</fragment>
