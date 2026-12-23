@@ -77,6 +77,21 @@ Cross-checks:
 
 Note: third-party tokens come back with `scope: mcp:tools` and a single `aud`. The pre-registered first-party client gets `openid mcp:tools` and `aud: [<server>, <tenant>/userinfo]`. APIM accepts both.
 
+## Full regression run (2026-12-22, after adding the DCR server)
+
+| Check | Result |
+|---|---|
+| `smoke-test.sh` (no login, 5 servers) | 36 ok, 0 fail |
+| `lateral-test.sh` (5 tokens × 5 servers) | every token returns 200 on its own server and 401 elsewhere (the DCR deepwiki token returns 403); no lateral reuse |
+| `tools/call` petstore `findPetsByStatus`, learn `microsoft_docs_search`, context7 `resolve-library-id`, cloudflare `search_cloudflare_documentation` | all return results |
+| petstore `getInventory` | upstream 500: `petstore3.swagger.io` itself returns 500 on `/store/inventory` when called directly, so this is not an APIM regression |
+| Direct `/petstore` REST, with a valid token or with a spoofed `X-Forwarded-For: 127.0.0.1` | 403 |
+| learn rate limit (10/min/user) | 429 once the quota is used |
+| Auth0 denials: pre-registered → deepwiki and pre-registered → cloudflare-docs | `not authorized to access resource server`, returned to the callback |
+| Auth0 denial: DCR → context7 | Same error in the Auth0 log. For a third-party client, Auth0 shows the error **in the browser** and does not redirect to the callback, so `dcr-get-token.py` waits until it times out (5 min). |
+
+Pass-through servers return `result.content` without an `isError` field, so grep for `"result"` and not for `isError`.
+
 ## Cleanup
 
 Each `rm .dcr-client.json` followed by a new run creates one more `tpc_` app. To list and delete them:
